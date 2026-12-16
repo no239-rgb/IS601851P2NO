@@ -40,6 +40,12 @@ def get_password_hash(password: str) -> str:
     """Hash a password using bcrypt."""
     return pwd_context.hash(password)
 
+# Stand-in hash for logins with an unknown username (#43): checking the password against
+# it costs the same bcrypt work as checking a real account's password, so the response
+# time doesn't reveal whether the account exists. Made once per process, from a random
+# password nobody knows, with the same settings (rounds) as real hashes.
+DUMMY_PASSWORD_HASH = get_password_hash(secrets.token_urlsafe(32))
+
 def create_token(
     user_id: Union[str, UUID],
     token_type: TokenType,
