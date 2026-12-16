@@ -44,10 +44,9 @@ HEALTHCHECK --interval=30s --timeout=30s --start-period=5s --retries=3 \
     CMD curl -f http://localhost:8000/health || exit 1
 
 # Run database initialization before starting the app.
-# If no JWT secrets were passed in (-e / compose), generate one random pair here so all
+# If no JWT secret was passed in (-e / compose), generate one random secret here so all
 # 4 uvicorn workers share it; otherwise each worker would make its own and reject the
-# others' tokens. Secrets that were passed in are used unchanged.
+# others' tokens. A secret that was passed in is used unchanged.
 CMD export JWT_SECRET_KEY="${JWT_SECRET_KEY:-$(python -c 'import secrets; print(secrets.token_urlsafe(32))')}" && \
-    export JWT_REFRESH_SECRET_KEY="${JWT_REFRESH_SECRET_KEY:-$(python -c 'import secrets; print(secrets.token_urlsafe(32))')}" && \
     python -m app.database_init && \
     uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 4
