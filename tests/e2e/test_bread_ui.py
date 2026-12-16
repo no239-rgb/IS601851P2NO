@@ -475,7 +475,8 @@ def test_add_accepts_all_valid_number_formats(logged_in, base_url, user):
         page.click("#calculationForm button[type=submit]")
     assert response_info.value.status == 201
     assert response_info.value.json()["inputs"] == [-2.5, 1000, 0.5, 4]
-    expect(page.locator("#successMessage")).to_contain_text("Calculation complete: 1002")
+    # Shown with thousands separators (formatNumber); the API value is checked above
+    expect(page.locator("#successMessage")).to_contain_text("Calculation complete: 1,002")
 
 
 @pytest.mark.e2e
