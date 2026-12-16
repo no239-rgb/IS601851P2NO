@@ -70,23 +70,22 @@ Stop processes using port 8000 (use to free port):
 ```bash
 sudo fuser -k 8000/tcp
 ```
-#### JWT secrets (optional, recommended)
-The app signs login tokens with two secrets, `JWT_SECRET_KEY` and `JWT_REFRESH_SECRET_KEY` (at least 32 characters each). If they are not set, the app generates random ones each time it starts and logs a warning. It still works, but **everyone is logged out whenever the app restarts**, including every automatic restart from `--reload` after a code change. Setting them in a `.env` file in the project root keeps logins working across restarts. `.env` is git-ignored, so the secrets are never committed.
+#### JWT secret (optional, recommended)
+The app signs login tokens with a secret, `JWT_SECRET_KEY` (at least 32 characters). If it is not set, the app generates a random one each time it starts and logs a warning. It still works, but **everyone is logged out whenever the app restarts**, including every automatic restart from `--reload` after a code change. Setting it in a `.env` file in the project root keeps logins working across restarts. `.env` is git-ignored, so the secret is never committed.
 
-**Run these two commands once in your terminal, from the project root.** Do not paste them into a file: each command generates a random secret and adds it to `.env` for you, creating the file if needed.
+**Run this command once in your terminal, from the project root.** Do not paste it into a file: it generates a random secret and adds it to `.env` for you, creating the file if needed.
 ```bash
 echo "JWT_SECRET_KEY=$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')" >> .env
-echo "JWT_REFRESH_SECRET_KEY=$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')" >> .env
 ```
-Afterwards `.env` should contain exactly two lines like these, each with a different random value of about 43 characters:
+Afterwards `.env` should contain exactly one line like this, with a random value of about 43 characters:
 ```
 JWT_SECRET_KEY=Xq3v...random...
-JWT_REFRESH_SECRET_KEY=Pm8t...random...
 ```
-* If you run the commands again, delete the old lines first, because `>>` adds lines rather than replacing them.
-* If the `echo` commands don't work in your shell (e.g. Windows Command Prompt), run `python -c "import secrets; print(secrets.token_urlsafe(32))"` twice and paste the two values into `.env` in the format above.
+* If you run the command again, delete the old line first, because `>>` adds a line rather than replacing it.
+* If the `echo` command doesn't work in your shell (e.g. Windows Command Prompt), run `python -c "import secrets; print(secrets.token_urlsafe(32))"` and paste the value into `.env` in the format above.
+* `.env` may only contain settings the app knows; any other line stops the app with an error naming it (this also catches typos). An older `.env` with a `JWT_REFRESH_SECRET_KEY` line needs that line deleted: refresh tokens no longer exist.
 * Leave the file's permissions as created (readable): `docker compose` mounts the project folder into the container, where the app runs as a different user and must be able to read `.env`.
-* `docker-compose.yml` does not set any JWT secrets, so the app in `docker compose up` reads them from this `.env` too. The test suite doesn't need `.env`.
+* `docker-compose.yml` does not set the JWT secret, so the app in `docker compose up` reads it from this `.env` too. The test suite doesn't need `.env`.
 
 Run program locally (Requires Database)     
 ```bash
@@ -126,12 +125,11 @@ Example docker pull:
 docker pull nosaomoregie/601_p2no:latest
 ```
 
-The image contains no JWT secrets. It runs without them (generating random ones at startup, so logins reset when the container restarts); pass your own to keep logins across restarts:
+The image contains no JWT secret. It runs without one (generating a random one at startup, so logins reset when the container restarts); pass your own to keep logins across restarts:
 ```bash
 docker run -p 8000:8000 \
   -e DATABASE_URL=postgresql://<user>:<password>@<host>:5432/<db> \
   -e JWT_SECRET_KEY=<random 32+ chars> \
-  -e JWT_REFRESH_SECRET_KEY=<random 32+ chars> \
   nosaomoregie/601_p2no:latest
 ```
 

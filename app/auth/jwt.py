@@ -52,19 +52,14 @@ def create_token(
     expires_delta: Optional[timedelta] = None
 ) -> str:
     """
-    Create a JWT token (access or refresh).
+    Create a JWT access token (the only kind; there are no refresh tokens).
     """
     if expires_delta:
         expire = datetime.now(timezone.utc) + expires_delta
     else:
-        if token_type == TokenType.ACCESS:
-            expire = datetime.now(timezone.utc) + timedelta(
-                minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES
-            )
-        else:
-            expire = datetime.now(timezone.utc) + timedelta(
-                days=settings.REFRESH_TOKEN_EXPIRE_DAYS
-            )
+        expire = datetime.now(timezone.utc) + timedelta(
+            minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES
+        )
 
     if isinstance(user_id, UUID):
         user_id = str(user_id)
@@ -77,14 +72,8 @@ def create_token(
         "jti": secrets.token_hex(16)
     }
 
-    secret = (
-        settings.JWT_SECRET_KEY 
-        if token_type == TokenType.ACCESS 
-        else settings.JWT_REFRESH_SECRET_KEY
-    )
-
     try:
-        return jwt.encode(to_encode, secret, algorithm=settings.ALGORITHM)
+        return jwt.encode(to_encode, settings.JWT_SECRET_KEY, algorithm=settings.ALGORITHM)
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

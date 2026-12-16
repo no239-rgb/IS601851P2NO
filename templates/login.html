@@ -137,7 +137,6 @@ document.addEventListener('DOMContentLoaded', function() {
 
     function storeTokens(tokenData) {
         localStorage.setItem('access_token', tokenData.access_token);
-        localStorage.setItem('refresh_token', tokenData.refresh_token);
         localStorage.setItem('token_expires', tokenData.expires_at);
         localStorage.setItem('user_id', tokenData.user_id);
         localStorage.setItem('username', tokenData.username);

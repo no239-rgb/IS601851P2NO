@@ -250,14 +250,12 @@ class User(Base):
         user.last_login = utcnow()
         db.flush()
 
-        # Generate tokens
+        # Generate the access token (the only token; there are no refresh tokens)
         access_token = cls.create_access_token({"sub": str(user.id)})
-        refresh_token = cls.create_refresh_token({"sub": str(user.id)})
         expires_at = utcnow() + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
 
         return {
             "access_token": access_token,
-            "refresh_token": refresh_token,
             "token_type": "bearer",
             "expires_at": expires_at,
             "user": user
@@ -279,21 +277,6 @@ class User(Base):
         return create_token(data["sub"], TokenType.ACCESS)
 
     @classmethod
-    def create_refresh_token(cls, data: dict) -> str:
-        """
-        Create a JWT refresh token.
-        
-        Args:
-            data: Token payload data
-            
-        Returns:
-            str: JWT refresh token
-        """
-        from app.auth.jwt import create_token
-        from app.schemas.token import TokenType
-        return create_token(data["sub"], TokenType.REFRESH)
-
-    @classmethod
     def verify_token(cls, token: str):
         """
         Verify a JWT token and return the user identifier.
@@ -311,14 +294,17 @@ class User(Base):
     def access_token_claims(cls, token: str):
         """
         Verify an access token and return {"user_id", "jti", "expires_at"}, or None if
-        the token is invalid, expired, or has no user id or token id (jti). The jti is
-        what logout records (see app/models/revoked_token.py); expires_at is naive UTC.
+        the token is invalid, expired, not an access token, or has no user id or token id
+        (jti). The jti is what logout records (see app/models/revoked_token.py);
+        expires_at is naive UTC.
         """
         from app.core.config import settings
         from jose import jwt, JWTError
         try:
             payload = jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=[settings.ALGORITHM])
         except JWTError:
+            return None
+        if payload.get("type") != "access":
             return None
         try:
             user_id = uuid.UUID(payload["sub"])

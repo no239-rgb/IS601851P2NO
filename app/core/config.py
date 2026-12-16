@@ -16,15 +16,15 @@ class Settings(BaseSettings):
     DATABASE_URL: str = "postgresql://postgres:postgres@localhost:5432/fastapi_db"
 
     # JWT Settings
-    # No fixed defaults: a default written in the repo is public, and anyone could use it
-    # to forge tokens. Set these in the environment or .env (at least 32 characters).
-    # If they are not set, a random secret is generated when the app starts, so the app
+    # No fixed default: a default written in the repo is public, and anyone could use it
+    # to forge tokens. Set it in the environment or .env (at least 32 characters).
+    # If it is not set, a random secret is generated when the app starts, so the app
     # always runs and tokens can't be forged; tokens then stop working on restart.
+    # (There are no refresh tokens: login gives one access token that lasts
+    # ACCESS_TOKEN_EXPIRE_MINUTES, and the user logs in again after that.)
     JWT_SECRET_KEY: str = Field(default_factory=_random_secret, min_length=32)
-    JWT_REFRESH_SECRET_KEY: str = Field(default_factory=_random_secret, min_length=32)
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
-    REFRESH_TOKEN_EXPIRE_DAYS: int = 7
 
     # Security
     BCRYPT_ROUNDS: int = 12
@@ -45,13 +45,11 @@ class Settings(BaseSettings):
 # Create a global settings instance
 settings = Settings()
 
-for _name in ("JWT_SECRET_KEY", "JWT_REFRESH_SECRET_KEY"):
-    if _name not in settings.model_fields_set:
-        logger.warning(
-            "%s is not set; using a random secret for this run. "
-            "Logins will not survive a restart. Set it in the environment or .env.",
-            _name,
-        )
+if "JWT_SECRET_KEY" not in settings.model_fields_set:
+    logger.warning(
+        "JWT_SECRET_KEY is not set; using a random secret for this run. "
+        "Logins will not survive a restart. Set it in the environment or .env."
+    )
 
 # Cached settings getter. Returns the same object as `settings`, so tokens are signed
 # (app/auth/jwt.py) and verified (app/models/user.py) with the same secret.
