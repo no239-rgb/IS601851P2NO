@@ -516,8 +516,8 @@ def test_add_invalid_operation_type_shows_error_and_sends_nothing(logged_in, bas
     page.on("request", lambda r: posts.append(r.url) if r.method == "POST" else None)
     page.evaluate("""() => {
         const select = document.getElementById('calcType');
-        select.add(new Option('Modulus', 'modulus'));
-        select.value = 'modulus';
+        select.add(new Option('Logarithm', 'logarithm'));
+        select.value = 'logarithm';
     }""")
     page.fill("#calcInputs", "10, 3")
     page.click("#calculationForm button[type=submit]")
