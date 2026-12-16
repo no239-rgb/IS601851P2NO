@@ -1,4 +1,6 @@
-# Project Setup
+# Calculations App: IS601851 Final Project
+
+A FastAPI web app where users register, log in, and Browse, Read, Edit, Add and Delete their own calculations (addition, subtraction, multiplication, division, power and modulus), stored in PostgreSQL. The final project adds a **Reports** page with statistics over a chosen period (section III), the **power** and **modulus** operation types, results shown with thousands separators, Alembic migrations, login and registration rate limiting, and a JWT library without open security findings (PyJWT). It is tested with unit, integration, Playwright browser and Node tests, and deployed by GitHub Actions to Docker Hub.
 
 ## I. Run or Test Locally
 Requires:
@@ -20,6 +22,8 @@ playwright install --with-deps --only-shell chromium
 ```
 This downloads the headless Chromium browser used by the Playwright tests and, with `--with-deps`, the operating-system libraries it needs. On Linux/WSL (Ubuntu/Debian) these are installed with `apt-get`, so it asks for your `sudo` password; on macOS there is nothing extra to install; on Windows it may add the Windows Media Feature Pack.
 
+If it reports `unknown option '--only-shell'`, your shell is running another `playwright` (e.g. Debian's `node-playwright`, remembered from before `pip install`): run `hash -r` or open a new terminal, or use `python -m playwright install --with-deps --only-shell chromium`.
+
 ### 3. Calculation-Only Tests (No Database Required)
 ```bash
 pytest tests/unit/
@@ -37,7 +41,7 @@ Start the PostgreSQL container (`User: postgres` / `Password: postgres` / `Datab
 docker compose up -d db  # Run PostgreSQL container in detached mode
 docker compose ps        # List all running containers in current project
 ```
-PostgreSQL (`5432`) and pgAdmin (`localhost:5050`) are published on `127.0.0.1` only, so they can be reached from this machine but not from the rest of the network. Their passwords in `docker-compose.yml` are development values.
+PostgreSQL (`5432`) and pgAdmin (`localhost:5050`) are published on `127.0.0.1` only, so they can be reached from this machine but not from the rest of the network. Their passwords in `docker-compose.yml` are development values. On its very first start pgAdmin takes a minute or two before its page answers.
 
 Tests always run against a separate test database, never `fastapi_db`, because the test setup drops all tables. By default this is `fastapi_test_db` (created by `init-db.sh`); set `TEST_DATABASE_URL` (in the environment or `.env`) to use a different one.
 
@@ -46,9 +50,17 @@ Run the PostgreSQL integration and end-to-end tests:
 pytest tests/integration/
 pytest tests/e2e/
 ```
-`tests/e2e/test_bread_ui.py` holds the Playwright browser tests for the BREAD operations (positive and negative scenarios: invalid inputs, unauthorized access and error responses), and `tests/e2e/test_auth_ui.py` those for registration, login and logout. They use the Chromium installed in step 2. To list each browser test by name:
+The Playwright browser tests (positive and negative scenarios) use the Chromium installed in step 2:
+* `test_bread_ui.py`: the BREAD operations (invalid inputs, unauthorized access, error responses);
+* `test_auth_ui.py`: registration, login, logout and rate-limit messages;
+* `test_reports_ui.py`: the Reports page (numbers, period filter and its checks, errors);
+* `test_power_modulus_ui.py`: the power and modulus types on every page;
+* `test_result_format_ui.py`: results with thousands separators;
+* `test_static_assets.py`: no request leaves the app (self-hosted font, favicon).
+
+Page timers are controlled with Playwright's clock instead of waits, so the tests don't depend on the machine's speed. To list each browser test by name:
 ```bash
-pytest tests/e2e/test_bread_ui.py tests/e2e/test_auth_ui.py -v
+pytest tests/e2e -v
 ```
 Run all tests (Requires Database):
 ```bash
@@ -71,7 +83,7 @@ Run the final command in a split terminal without `-d` if live log auditing is n
 
 
 ### 6. Run Application Locally & Connect to Front End
-Stop processes using port 8000 (use to free port): 
+Port 8000 must be free. If the compose `web` container from step 5 is running, it holds the port: stop it with `docker compose stop web` (the database keeps running). Any other process using the port can be stopped with:
 ```bash
 sudo fuser -k 8000/tcp
 ```
@@ -91,6 +103,7 @@ JWT_SECRET_KEY=Xq3v...random...
 * `.env` may only contain settings the app knows; any other line stops the app with an error naming it (this also catches typos). An older `.env` with a `JWT_REFRESH_SECRET_KEY` line needs that line deleted: refresh tokens no longer exist.
 * Leave the file's permissions as created (readable): `docker compose` mounts the project folder into the container, where the app runs as a different user and must be able to read `.env`.
 * `docker-compose.yml` does not set the JWT secret, so the app in `docker compose up` reads it from this `.env` too. The test suite doesn't need `.env`.
+* Optional settings (in `.env` or the environment) for the login and registration rate limits: `LOGIN_RATE_LIMIT` (default `10` attempts per username and per address), `REGISTER_RATE_LIMIT` (default `5` per address) and `RATE_LIMIT_WINDOW_SECONDS` (default `300`); `0` turns a limit off.
 
 Run program locally (Requires Database)     
 ```bash
@@ -154,6 +167,13 @@ All calculation endpoints require a logged-in user (`Authorization: Bearer <toke
 * The pages check the inputs before sending them: every entry must be a valid number, division by zero is refused (division and modulus), power refuses zero to a negative power and a negative number to a fractional power (no complex results), and the operation type must be one of the six. The server checks the same rules again, and also refuses results too large to store.
 * `POST /auth/logout` (used by the Logout button) ends the session on the server as well, so a copy of the token stops working at once.
 
+### Security
+* Passwords are hashed with bcrypt; login tokens are HS256 JWTs (PyJWT), checked against the user in the database on every request, and revoked on logout.
+* Login and registration are rate limited (counted in PostgreSQL, so the limit holds across the Docker image's 4 uvicorn workers); too many attempts get `429` with `Retry-After`. Only SHA-256 fingerprints of usernames and addresses are stored.
+* A login with an unknown username takes as long as one with a wrong password, so response times don't reveal which accounts exist.
+* Validation errors (`422`) never repeat a submitted password back.
+* Users only ever reach their own calculations (`404` otherwise). The pages put only server-checked values (operation types, numbers, ids, dates) into HTML; text a person typed, such as the username or an error message, is shown with `textContent`.
+
 ### Reports (final-project feature)
 `GET /calculations/stats` and the **Reports** page (`/dashboard/reports`, linked in the header and from the dashboard) summarise the logged-in user's own calculations: how many, the most used type, the average, smallest and largest result, the latest calculation, and the same numbers for each operation type with a bar showing its share.
 
@@ -162,7 +182,7 @@ All calculation endpoints require a logged-in user (`Authorization: Bearer <toke
 * Averages are computed exactly (PostgreSQL `numeric`), so even results near the largest possible number (about 1.8e308) can't overflow the report.
 
 ### Screenshots
-Front end performing each BREAD operation (in `docs/screenshots/`):
+Front end performing each BREAD operation and the final-project features (in `docs/screenshots/`):
 
 | | |
 |---|---|
@@ -175,9 +195,12 @@ Front end performing each BREAD operation (in `docs/screenshots/`):
 | Delete | [07-delete-calculation.png](docs/screenshots/07-delete-calculation.png) |
 | Validation: invalid number | [08-validation-invalid-number.png](docs/screenshots/08-validation-invalid-number.png) |
 | Validation: division by zero | [09-validation-division-by-zero.png](docs/screenshots/09-validation-division-by-zero.png) |
-| GitHub Actions: successful run | [10-github-actions-success.png](docs/screenshots/10-github-actions-success.png) |
-| Docker Hub: pushed image | [11-dockerhub-image.png](docs/screenshots/11-dockerhub-image.png) |
+| Reports | [10-reports.png](docs/screenshots/10-reports.png) |
+| Power and modulus | [11-power-modulus.png](docs/screenshots/11-power-modulus.png) |
+| Validation: power | [12-validation-power.png](docs/screenshots/12-validation-power.png) |
+
+The screenshots of the successful GitHub Actions run and of the image on Docker Hub are taken from the final push and submitted separately as PDFs.
 
 
 ## IV. Reflection
-See [REFLECTION.md](REFLECTION.md) for the experiences and challenges of developing and deploying this module.
+See [REFLECTION.md](REFLECTION.md) for the experiences and challenges of developing and deploying this project.
