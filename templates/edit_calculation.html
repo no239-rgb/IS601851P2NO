@@ -268,12 +268,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         return 'Unknown operation';
     }
     
-    // Format the result nicely
-    return typeof result === 'number' ? 
-      (Math.abs(result) < 0.0001 && result !== 0) ? 
-        result.toExponential(4) : 
-        Math.round(result * 10000) / 10000 : 
-      result;
+    // Shown with the same formatting as everywhere else (static/js/script.js)
+    return typeof result === 'number' ? formatNumber(result) : result;
   }
   
   // Function to update the preview

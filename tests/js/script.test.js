@@ -345,8 +345,18 @@ describe('Reports: numbers', () => {
 
     test('formatNumber: huge and tiny values in short exponent form', () => {
         assert.equal(formatNumber(1.7e308), '1.7e+308');
+        assert.equal(formatNumber(1e15), '1e+15');
         assert.equal(formatNumber(-1.23456789e20), '-1.2346e+20');
         assert.equal(formatNumber(1.5e-9), '1.5e-9');
+        assert.equal(formatNumber(0.0000125), '1.25e-5');  // below 0.0001
+        assert.equal(formatNumber(0.000125), '0.000125');  // just above it: plain
+    });
+
+    test('formatNumber: the edges of the plain form', () => {
+        assert.equal(formatNumber(999999999999999), '999,999,999,999,999');
+        assert.equal(formatNumber(0.0001), '0.0001');
+        assert.equal(formatNumber(0.0012345), '0.001235');  // rounded to 6 decimals
+        assert.equal(formatNumber(1200000), '1,200,000');
     });
 
     test('formatNumber: a dash when there is no value', () => {
