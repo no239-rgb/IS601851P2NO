@@ -82,7 +82,7 @@ def test_reports_show_the_users_numbers(page, base_url):
     expect(page.locator("#statLast")).not_to_have_text("—")
     expect(page.locator("#emptyState")).to_be_hidden()
 
-    expect(page.locator("#typeTableBody tr")).to_have_count(4)
+    expect(page.locator("#typeTableBody tr")).to_have_count(6)   # every type, zeros included
     expect(row(page, "addition", "count")).to_have_text("2")
     expect(row(page, "addition", "share")).to_contain_text("50%")
     expect(row(page, "addition", "average")).to_have_text("9")
