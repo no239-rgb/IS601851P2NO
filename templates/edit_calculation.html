@@ -264,6 +264,22 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
         result = inputs.reduce((a, b, i) => i === 0 ? a : a / b, inputs[0]);
         break;
+      case 'power': {
+        // Same rules as the server (checkCalculation, static/js/script.js)
+        const problem = checkCalculation('power', inputs);
+        if (problem) {
+          return problem;
+        }
+        result = inputs.slice(1).reduce((a, b) => Math.pow(a, b), inputs[0]);
+        break;
+      }
+      case 'modulus':
+        // Remainder with the dividend's sign (JavaScript's %), as the server computes it
+        if (inputs.some((value, index) => index > 0 && value === 0)) {
+          return 'Cannot divide by zero';
+        }
+        result = inputs.slice(1).reduce((a, b) => a % b, inputs[0]);
+        break;
       default:
         return 'Unknown operation';
     }
@@ -293,6 +309,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         break;
       case 'division':
         operator = '÷';
+        break;
+      case 'power':
+        operator = '^';
+        break;
+      case 'modulus':
+        operator = 'mod';
         break;
       default:
         operator = '?';
