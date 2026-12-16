@@ -150,8 +150,8 @@ All calculation endpoints require a logged-in user (`Authorization: Bearer <toke
 | Add | `POST /calculations` (type and inputs) | Dashboard: New Calculation form |
 | Delete | `DELETE /calculations/{id}` | Dashboard and View page |
 
-* Operation types: `addition`, `subtraction`, `multiplication`, `division`. Enter two or more numbers separated by commas, e.g. `5, 10.5, -3e2`.
-* The pages check the inputs before sending them: every entry must be a valid number, division by zero is refused, and the operation type must be one of the four. The server checks the same rules again, and also refuses results too large to store.
+* Operation types: `addition`, `subtraction`, `multiplication`, `division`, and (final project) `power` and `modulus`. Enter two or more numbers separated by commas, e.g. `5, 10.5, -3e2`. Every type works left to right: power `2, 3, 2` = (2³)² = 64; modulus `100, 7, 3` = (100 mod 7) mod 3 = 2, with the remainder taking the sign of the number divided (`-7, 3` = -1, as in JavaScript).
+* The pages check the inputs before sending them: every entry must be a valid number, division by zero is refused (division and modulus), power refuses zero to a negative power and a negative number to a fractional power (no complex results), and the operation type must be one of the six. The server checks the same rules again, and also refuses results too large to store.
 * `POST /auth/logout` (used by the Logout button) ends the session on the server as well, so a copy of the token stops working at once.
 
 ### Reports (final-project feature)
