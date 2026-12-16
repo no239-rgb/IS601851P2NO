@@ -242,7 +242,7 @@ def register(user_create: UserCreate, request: Request, db: Session = Depends(ge
 def login_json(user_login: UserLogin, request: Request, db: Session = Depends(get_db)):
     """
     Login with JSON payload (username & password).
-    Returns an access token, refresh token, and user info.
+    Returns an access token and user info.
     Rate limited per client address and per username (429 when over).
     """
     rate_limit.enforce(db, request, "login", user_login.username)
@@ -270,7 +270,6 @@ def login_json(user_login: UserLogin, request: Request, db: Session = Depends(ge
 
     return TokenResponse(
         access_token=auth_result["access_token"],
-        refresh_token=auth_result["refresh_token"],
         token_type="bearer",
         expires_at=expires_at,
         user_id=user.id,
