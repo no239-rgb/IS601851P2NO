@@ -99,7 +99,6 @@ def test_user_login(base_url: str):
     login_data = login_response.json()
     required_fields = {
         "access_token": str,
-        "refresh_token": str,
         "token_type": str,
         "expires_at": str,  # ISO datetime string
         "user_id": str,     # UUID string
@@ -117,7 +116,7 @@ def test_user_login(base_url: str):
     
     assert login_data["token_type"].lower() == "bearer", "Token type should be 'bearer'"
     assert len(login_data["access_token"]) > 0, "Access token should not be empty"
-    assert len(login_data["refresh_token"]) > 0, "Refresh token should not be empty"
+    assert "refresh_token" not in login_data, "Login no longer issues a refresh token"
     assert login_data["username"] == test_user["username"]
     assert login_data["email"] == test_user["email"]
     assert login_data["first_name"] == test_user["first_name"]
