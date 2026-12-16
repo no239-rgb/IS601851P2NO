@@ -107,7 +107,7 @@ function showAlert(kind, message) {
 }
 
 // The operation types the server accepts (app/schemas/calculation.py CalculationType)
-const OPERATION_TYPES = ['addition', 'subtraction', 'multiplication', 'division'];
+const OPERATION_TYPES = ['addition', 'subtraction', 'multiplication', 'division', 'power', 'modulus'];
 
 // Check a calculation before it is sent. Returns an error message, or null if it is
 // fine. (The server checks the same things; this saves a request and answers at once.)
@@ -116,8 +116,25 @@ function checkCalculation(type, numbers) {
         return 'Please choose a valid operation type.';
     }
     // Every number after the first is a divisor (0 and -0 alike)
-    if (type === 'division' && numbers.slice(1).some(number => number === 0)) {
+    if ((type === 'division' || type === 'modulus')
+            && numbers.slice(1).some(number => number === 0)) {
         return 'Division by zero is not allowed.';
+    }
+    // Power, left to right: the same two rules as the server (app/models/calculation.py
+    // Power), checked on the running result, so 2, 3, 0.5 is fine but -2, 3, 0.5 is not
+    // ((-2)^3 = -8, and -8 has no real square root). Results that are too large are
+    // left to the server, as for the other types.
+    if (type === 'power' && numbers.length) {
+        let result = numbers[0];
+        for (const exponent of numbers.slice(1)) {
+            if (result === 0 && exponent < 0) {
+                return 'Zero cannot be raised to a negative power.';
+            }
+            if (result < 0 && !Number.isInteger(exponent)) {
+                return 'A negative number cannot be raised to a fractional power.';
+            }
+            result = Math.pow(result, exponent);
+        }
     }
     return null;
 }

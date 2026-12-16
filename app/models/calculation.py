@@ -199,6 +199,8 @@ class AbstractCalculation:
             'subtraction': Subtraction,
             'multiplication': Multiplication,
             'division': Division,
+            'power': Power,
+            'modulus': Modulus,
         }
         calculation_class = calculation_classes.get(calculation_type.lower())
         if not calculation_class:
@@ -257,7 +259,8 @@ class Calculation(Base, AbstractCalculation):
         if type(self) is Calculation:
             raise TypeError(
                 "Calculation is a base class: use Calculation.create(type, user_id, inputs) "
-                "or one of its types (Addition, Subtraction, Multiplication, Division)")
+                "or one of its types (Addition, Subtraction, Multiplication, Division, "
+                "Power, Modulus)")
         super().__init__(**kwargs)
 
 
@@ -268,7 +271,7 @@ def _same_created_and_updated_time(mapper, connection, target):
     column defaults are separate calls and differed by microseconds, so a calculation
     looked edited the moment it was saved. Values set explicitly are kept; the column
     defaults still apply to inserts that bypass the model. (propagate=True: also for
-    Addition, Subtraction, Multiplication and Division.)
+    every type: Addition, Subtraction, Multiplication, Division, Power, Modulus.)
     """
     if target.created_at is None:
         target.created_at = utcnow_naive()
@@ -403,4 +406,73 @@ class Division(Calculation):
             if value == 0:
                 raise ValueError("Cannot divide by zero.")
             result /= value
+        return _finite_result(result)
+
+
+def _check_inputs(inputs) -> None:
+    """The input rules every type shares."""
+    if not isinstance(inputs, list):
+        raise ValueError("Inputs must be a list of numbers.")
+    if len(inputs) < 2:
+        raise ValueError("Inputs must be a list with at least two numbers.")
+
+
+class Power(Calculation):
+    """
+    Power (exponentiation), left to right like the other types.
+
+    Examples:
+        [2, 3]    -> 2 ** 3 = 8
+        [2, 3, 2] -> (2 ** 3) ** 2 = 64
+        [4, 0.5]  -> 4 ** 0.5 = 2 (square root)
+
+    Refused (ValueError, shown as a 400 with the message):
+        - zero raised to a negative power (1 / 0)
+        - a negative number raised to a fractional power: the answer is a complex
+          number (Python's ** would even return one), e.g. (-8) ** (1/3)
+        - results too large for a float, e.g. 10 ** 400
+    Each rule is checked on the running result, so [-2, 3, 0.5] is refused at the
+    second step ((-2) ** 3 = -8, then -8 ** 0.5).
+    """
+    __mapper_args__ = {"polymorphic_identity": "power"}
+
+    def get_result(self) -> float:
+        _check_inputs(self.inputs)
+        result = float(self.inputs[0])
+        for exponent in self.inputs[1:]:
+            if result == 0 and exponent < 0:
+                raise ValueError("Zero cannot be raised to a negative power.")
+            if result < 0 and not float(exponent).is_integer():
+                raise ValueError("A negative number cannot be raised to a fractional power.")
+            try:
+                result = math.pow(result, exponent)
+            except OverflowError:
+                raise ValueError("The result is too large to calculate.") from None
+        return _finite_result(result)
+
+
+class Modulus(Calculation):
+    """
+    Modulus (remainder), left to right like the other types.
+
+    Examples:
+        [17, 5]    -> 17 mod 5 = 2
+        [100, 7, 3] -> (100 mod 7) mod 3 = 2 mod 3 = 2
+        [7.5, 2]   -> 1.5
+        [-7, 3]    -> -1
+
+    The remainder takes the sign of the number being divided (math.fmod), as in
+    JavaScript's %, C and most calculators. Python's own % takes the divisor's sign
+    (-7 % 3 = 2), which would disagree with the Edit page's preview (JavaScript).
+    A zero divisor is refused, like division.
+    """
+    __mapper_args__ = {"polymorphic_identity": "modulus"}
+
+    def get_result(self) -> float:
+        _check_inputs(self.inputs)
+        result = float(self.inputs[0])
+        for divisor in self.inputs[1:]:
+            if divisor == 0:
+                raise ValueError("Cannot divide by zero.")
+            result = math.fmod(result, divisor)
         return _finite_result(result)

@@ -16,7 +16,7 @@ from app.schemas.stats import StatsPeriod
 T1 = datetime(2026, 12, 1, 9, 0)
 T2 = datetime(2026, 12, 5, 9, 0)
 T3 = datetime(2026, 12, 9, 9, 0)
-TYPES = ["addition", "subtraction", "multiplication", "division"]
+TYPES = ["addition", "subtraction", "multiplication", "division", "power", "modulus"]
 
 
 def row(calc_type, count, total, minimum, maximum, first=T1, last=T2, with_result=None):

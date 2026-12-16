@@ -7,11 +7,11 @@ a new feature could, so it is refused where it would start.
 """
 import pytest
 
-from app.models.calculation import (Addition, Calculation, Division, Multiplication,
-                                    Subtraction)
+from app.models.calculation import (Addition, Calculation, Division, Modulus,
+                                    Multiplication, Power, Subtraction)
 from app.schemas.calculation import CalculationType
 
-TYPES = [Addition, Subtraction, Multiplication, Division]
+TYPES = [Addition, Subtraction, Multiplication, Division, Power, Modulus]
 
 
 def test_base_calculation_cannot_be_created(db_session, test_user):

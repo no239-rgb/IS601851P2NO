@@ -122,7 +122,7 @@ def test_calculation_factory_invalid_type():
     """
     with pytest.raises(ValueError, match="Unsupported calculation type"):
         Calculation.create(
-            calculation_type='modulus',  # unsupported type
+            calculation_type='logarithm',  # unsupported type (modulus became real in Phase 8)
             user_id=dummy_user_id(),
             inputs=[10, 3],
         )
