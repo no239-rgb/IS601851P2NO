@@ -105,13 +105,13 @@ tailwindcss-linux-x64 -i static/css/tailwind.input.css -o static/css/tailwind.cs
 
 
 ## II. DockerHub & CI/CD 
-* DockerHub URL: https://hub.docker.com/r/nosaomoregie/601_m14no
-* Matching Docker Image Tag: `nosaomoregie/601_m14no:latest` and `nosaomoregie/601_m14no:<commit-sha>` where 40 character `<commit-sha>` can be found in latest `deploy` under `Actions` in `Run actions/checkout@v7` as the last line.
+* DockerHub URL: https://hub.docker.com/r/nosaomoregie/601_p2no
+* Matching Docker Image Tag: `nosaomoregie/601_p2no:latest` and `nosaomoregie/601_p2no:<commit-sha>` where 40 character `<commit-sha>` can be found in latest `deploy` under `Actions` in `Run actions/checkout@v7` as the last line.
 * Matching Workflow: `CI/CD` (`.github/workflows/test.yml` on branch `main`): `test` (unit, integration and Playwright tests against PostgreSQL 17), `security` (Trivy image scan) and `deploy` (push to Docker Hub for `linux/amd64` and `linux/arm64`).
 
 Example docker pull:
 ```bash
-docker pull nosaomoregie/601_m14no:latest
+docker pull nosaomoregie/601_p2no:latest
 ```
 
 The image contains no JWT secrets. It runs without them (generating random ones at startup, so logins reset when the container restarts); pass your own to keep logins across restarts:
@@ -120,7 +120,7 @@ docker run -p 8000:8000 \
   -e DATABASE_URL=postgresql://<user>:<password>@<host>:5432/<db> \
   -e JWT_SECRET_KEY=<random 32+ chars> \
   -e JWT_REFRESH_SECRET_KEY=<random 32+ chars> \
-  nosaomoregie/601_m14no:latest
+  nosaomoregie/601_p2no:latest
 ```
 
 
