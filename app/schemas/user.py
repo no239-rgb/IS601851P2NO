@@ -179,9 +179,11 @@ class UserUpdate(BaseModel):
 
 class PasswordUpdate(BaseModel):
     """Schema for password updates"""
+    # Checked against the stored hash, like the login password (#17), so it only has to
+    # be filled in; 128 only guards against oversized requests.
     current_password: str = Field(
         ...,
-        min_length=8,
+        min_length=1,
         max_length=128,
         examples=["OldPass123!"],
         description="Current password"
