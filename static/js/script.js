@@ -173,15 +173,17 @@ function periodToRange(from, to, today) {
     return range;
 }
 
-// A number for display: up to 6 decimals with thousands separators, or a short
-// exponent form for very large or very small values (results can be up to ~1.8e308);
-// "—" when there is no value.
+// A number for display, used for every result the pages show (dashboard, View, Edit
+// preview, Reports): thousands separators and up to 6 decimals (1,200,000 and
+// 0.333333), or a short exponent form for very large or very small values (results can
+// be up to ~1.8e308): 1.7e+308, 1.25e-4. "—" when there is no value. Pages put the
+// exact value in a tooltip (title) where rounding could hide digits.
 function formatNumber(value) {
     if (typeof value !== 'number' || !Number.isFinite(value)) {
         return '—';
     }
     const size = Math.abs(value);
-    if (size >= 1e15 || (size > 0 && size < 1e-6)) {
+    if (size >= 1e15 || (size > 0 && size < 1e-4)) {
         return value.toExponential(4).replace(/\.?0+e/, 'e');
     }
     return value.toLocaleString('en-US', { maximumFractionDigits: 6 });
