@@ -26,6 +26,7 @@ from sqlalchemy.engine import Connection, Engine
 from app.database import Base, engine
 import app.models.user  # noqa: F401  (registers users and calculations)
 import app.models.revoked_token  # noqa: F401  (registers the revoked_tokens table)
+import app.models.auth_attempt  # noqa: F401  (registers the auth_attempts table)
 
 metadata = Base.metadata
 ALEMBIC_INI = Path(__file__).resolve().parent.parent / "alembic.ini"
