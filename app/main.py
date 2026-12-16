@@ -308,6 +308,8 @@ def login_form(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = D
             headers={"WWW-Authenticate": "Bearer"},
         )
 
+    db.commit()  # commit the last_login update (as /auth/login does)
+
     return {
         "access_token": auth_result["access_token"],
         "token_type": "bearer"
