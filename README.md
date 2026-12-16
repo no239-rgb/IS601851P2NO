@@ -154,6 +154,13 @@ All calculation endpoints require a logged-in user (`Authorization: Bearer <toke
 * The pages check the inputs before sending them: every entry must be a valid number, division by zero is refused, and the operation type must be one of the four. The server checks the same rules again, and also refuses results too large to store.
 * `POST /auth/logout` (used by the Logout button) ends the session on the server as well, so a copy of the token stops working at once.
 
+### Reports (final-project feature)
+`GET /calculations/stats` and the **Reports** page (`/dashboard/reports`, linked in the header and from the dashboard) summarise the logged-in user's own calculations: how many, the most used type, the average, smallest and largest result, the latest calculation, and the same numbers for each operation type with a bar showing its share.
+
+* Optional period: `?start=...&end=...` (ISO 8601 with a timezone, e.g. `2026-12-01T05:00:00Z`; `start` inclusive, `end` exclusive). The server refuses a period whose start is not before its end, a time without a timezone, or an unknown parameter (`422`).
+* On the page, pick From/To days and press **Apply** (**All time** clears them). The page checks them before sending: the start may not be after the end, and neither may be in the future. Your local days are converted to UTC, so "today" means your today.
+* Averages are computed exactly (PostgreSQL `numeric`), so even results near the largest possible number (about 1.8e308) can't overflow the report.
+
 ### Screenshots
 Front end performing each BREAD operation (in `docs/screenshots/`):
 
