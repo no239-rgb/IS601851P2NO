@@ -7,7 +7,7 @@ without that check; removed in #27.)
 """
 from datetime import datetime, timedelta, timezone
 from typing import Optional, Union
-from jose import jwt
+import jwt  # PyJWT (replaced python-jose, which has unfixed CVEs, also in its ecdsa dependency)
 from passlib.context import CryptContext
 from fastapi import HTTPException, status
 from uuid import UUID
