@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Calculations App icon: a blue tile (the theme color, #1d4ed8) with "+" and "=" -->
+  <rect width="32" height="32" rx="6" fill="#1d4ed8"/>
+  <path d="M10 5v10M5 10h10" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+  <path d="M17 20h10M17 26h10" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+</svg>
