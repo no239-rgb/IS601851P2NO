@@ -14,6 +14,10 @@ def _random_secret() -> str:
 class Settings(BaseSettings):
     # Database settings (keeping your existing default)
     DATABASE_URL: str = "postgresql://postgres:postgres@localhost:5432/fastapi_db"
+    # The test suite's database (read by tests/conftest.py, never by the app). Declared
+    # here only so it may be set in .env: unknown .env lines are refused, and this one
+    # would otherwise stop the app and the tests. Unset means conftest's default.
+    TEST_DATABASE_URL: Optional[str] = None
 
     # JWT Settings
     # No fixed default: a default written in the repo is public, and anyone could use it
