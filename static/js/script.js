@@ -121,3 +121,73 @@ function checkCalculation(type, numbers) {
     }
     return null;
 }
+
+// ---- Reports page helpers (templates/reports.html) -------------------------------------
+
+// A Date's local calendar day as "YYYY-MM-DD" (the format of <input type="date">).
+function localDateString(date) {
+    const pad = number => String(number).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+// Midnight at the start of a local "YYYY-MM-DD" day, or null if it is not a real date
+// (e.g. "2026-02-30").
+function localMidnight(day) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(day));
+    if (!match) {
+        return null;
+    }
+    const [year, month, date] = match.slice(1).map(Number);
+    const midnight = new Date(year, month - 1, date);
+    const real = midnight.getFullYear() === year && midnight.getMonth() === month - 1
+        && midnight.getDate() === date;
+    return real ? midnight : null;
+}
+
+// Turn the period form's days (local "YYYY-MM-DD"; either may be empty) into the API's
+// period: { start, end } as UTC ISO times, or { error }. `today` is the local today.
+// start is local midnight of the first day; end is local midnight after the last day
+// (the API's end is exclusive), so the whole last day is included. Converting local
+// days to UTC here avoids the "hours off" problem of #24. The server checks start < end
+// too; this answers at once and sends nothing for a bad period.
+function periodToRange(from, to, today) {
+    const fromDay = from ? localMidnight(from) : undefined;
+    const toDay = to ? localMidnight(to) : undefined;
+    if (fromDay === null || toDay === null) {
+        return { error: 'Please enter a valid date.' };
+    }
+    if ((from && from > today) || (to && to > today)) {
+        return { error: 'Dates cannot be in the future.' };
+    }
+    if (from && to && from > to) {
+        return { error: 'The start date must be on or before the end date.' };
+    }
+    const range = {};
+    if (fromDay) {
+        range.start = fromDay.toISOString();
+    }
+    if (toDay) {
+        toDay.setDate(toDay.getDate() + 1);  // the next local midnight (DST-safe)
+        range.end = toDay.toISOString();
+    }
+    return range;
+}
+
+// A number for display: up to 6 decimals with thousands separators, or a short
+// exponent form for very large or very small values (results can be up to ~1.8e308);
+// "—" when there is no value.
+function formatNumber(value) {
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+        return '—';
+    }
+    const size = Math.abs(value);
+    if (size >= 1e15 || (size > 0 && size < 1e-6)) {
+        return value.toExponential(4).replace(/\.?0+e/, 'e');
+    }
+    return value.toLocaleString('en-US', { maximumFractionDigits: 6 });
+}
+
+// A type's share of all calculations, as a whole percentage (0 when there are none).
+function shareOfTotal(count, total) {
+    return total > 0 ? Math.round((count * 100) / total) : 0;
+}
