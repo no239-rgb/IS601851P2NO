@@ -91,16 +91,48 @@ def _json_safe(value):
     return value
 
 
+def _mentions_password(value) -> bool:
+    """True if value is (or contains, at any depth) a dict with a password-like key."""
+    if isinstance(value, dict):
+        return any("password" in str(key).lower() or _mentions_password(item)
+                   for key, item in value.items())
+    if isinstance(value, (list, tuple)):
+        return any(_mentions_password(item) for item in value)
+    return False
+
+
+def _without_secrets(request: Request, errors) -> list:
+    """
+    Leave the submitted value ("input") out of 422 errors that could contain a password,
+    so a password is never sent back (where it can end up in logs, proxies or browser
+    tools). The message and field location are kept, so the pages show the same text.
+    Hidden: every error on /auth/ routes (they all carry credentials, whatever shape the
+    body has), any error on a password field, and any echoed value holding a password
+    key (whole-body errors, e.g. "Passwords do not match", echo the entire body).
+    """
+    on_auth_route = request.url.path.startswith("/auth/")
+    cleaned = []
+    for error in errors:
+        if (on_auth_route
+                or any("password" in str(part).lower() for part in error.get("loc", ()))
+                or _mentions_password(error.get("input"))):
+            error = {key: value for key, value in error.items() if key != "input"}
+        cleaned.append(error)
+    return cleaned
+
+
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
     """
-    Same 422 response as FastAPI's default, but JSON-safe. A 422 echoes the rejected
-    input back, and Python's JSON parser reads 1e400, Infinity and NaN as inf or nan,
-    which can't be written as JSON; the default handler then fails with 500.
+    Same 422 response as FastAPI's default, with two changes:
+    - JSON-safe: a 422 echoes the rejected input back, and Python's JSON parser reads
+      1e400, Infinity and NaN as inf or nan, which can't be written as JSON; the default
+      handler then fails with 500.
+    - Passwords are never echoed (see _without_secrets).
     """
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-        content={"detail": _json_safe(jsonable_encoder(exc.errors()))},
+        content={"detail": _json_safe(jsonable_encoder(_without_secrets(request, exc.errors())))},
     )
 
 # ------------------------------------------------------------------------------
