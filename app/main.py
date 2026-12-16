@@ -6,7 +6,7 @@ This module defines the main FastAPI application, including:
 - API endpoints for user authentication
 - API endpoints for calculation management (BREAD operations)
 - Web routes for HTML templates
-- Database table creation on startup
+- Database migrations on startup
 
 The application follows a RESTful API design with proper separation of concerns:
 - Routes handle HTTP requests and responses
@@ -29,7 +29,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles  # For serving static files (CSS, JS)
 from fastapi.templating import Jinja2Templates  # For HTML templates
 
-from sqlalchemy.exc import IntegrityError, SQLAlchemyError  # Database errors
+from sqlalchemy.exc import IntegrityError  # Database errors
 from sqlalchemy.orm import Session  # SQLAlchemy database session
 
 import math
@@ -44,36 +44,26 @@ from app.models.revoked_token import RevokedToken  # Logged-out access tokens
 from app.schemas.calculation import CalculationBase, CalculationResponse, CalculationUpdate  # API request/response schemas
 from app.schemas.token import TokenResponse  # API token schema
 from app.schemas.user import UserCreate, UserResponse, UserLogin  # User schemas
-from app.database import Base, get_db, engine  # Database connection
+from app.database import get_db  # Database connection
+from app.database_init import init_db  # Alembic migrations
 
 
 # ------------------------------------------------------------------------------
-# Create tables on startup using the lifespan event
+# Bring the database up to date on startup using the lifespan event
 # ------------------------------------------------------------------------------
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """
     Lifespan context manager for FastAPI.
-    
-    This runs when the application starts and creates all database tables
-    defined in SQLAlchemy models. It's an alternative to using Alembic
-    for simpler applications.
-    
+
+    This runs when the application starts and applies the Alembic migrations in
+    migrations/versions/, which create the tables on an empty database and change them
+    when a new migration is added (see app/database_init.py).
+
     Args:
         app: FastAPI application instance
     """
-    print("Creating tables...")
-    Base.metadata.create_all(bind=engine)
-    # create_all skips tables that already exist, including their indexes; add the
-    # case-insensitive unique indexes to an existing users table if they are missing.
-    for index in User.__table__.indexes:
-        if index.unique and index.name.startswith("uq_users_"):
-            try:
-                index.create(bind=engine, checkfirst=True)
-            except SQLAlchemyError as error:
-                # e.g. existing rows that differ only in case: start anyway, and say so
-                print(f"Could not create index {index.name}: {error.__class__.__name__}")
-    print("Tables created successfully!")
+    init_db()
     yield  # This is where application runs
     # Cleanup code would go here (after yield), but we don't need any
 

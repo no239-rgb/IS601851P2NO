@@ -97,6 +97,18 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 * The password at registration must follow the pattern `SecurePass123!` with `8 to 72 characters`; containing:  `lower case letters`, `upper case letters`, `numbers`, and *`special characters`* (one of `!@#$%^&*()_+-=[]{}|;:,.<>?`). The limit of 72 comes from bcrypt, which hashes the passwords: accented letters and emoji count as more than one character. The registration page checks all of these before submitting, and any error the server returns is shown as a readable message.
 * Usernames and emails are not case-sensitive: `JohnDoe` and `johndoe` are the same account, and you can log in with either your username or your email.
 
+#### Database migrations (Alembic)
+The tables are created and updated by Alembic migrations in `migrations/versions/`. The app runs them itself when it starts (`uvicorn`, `docker compose up`, the Docker image) and the test setup runs them on the test database, so normally nothing needs to be typed. A database made before migrations were added is kept: if its tables match the app's models it is marked as up to date, otherwise the app stops and lists the differences.
+
+To change the schema (with the venv active and the database running), change the model in `app/models/`, then create a migration, review the generated file, and restart the app to apply it:
+```bash
+alembic revision --autogenerate -m "short description"
+alembic current      # the database's version
+alembic history      # all migrations
+```
+* Commit the new file in `migrations/versions/` together with the model change. Never edit a migration that has already been pushed; add a new one instead.
+* `alembic` uses the app's `DATABASE_URL` (default `fastapi_db` on `localhost:5432`).
+
 #### Styling (Tailwind CSS)
 The pages load a compiled stylesheet, `static/css/tailwind.css`, instead of the Tailwind CDN. After adding or changing Tailwind classes in `templates/`, rebuild it with Tailwind's standalone CLI v4.3.5 (no Node needed; download `tailwindcss-linux-x64` from https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.3.5) and commit the new file:
 ```bash
