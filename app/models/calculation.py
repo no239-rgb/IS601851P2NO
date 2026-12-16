@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 import math
 import uuid
 from typing import List
-from sqlalchemy import Column, String, DateTime, ForeignKey, JSON, Float
+from sqlalchemy import Column, String, DateTime, ForeignKey, JSON, Float, event
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship, declared_attr
 from app.database import Base
@@ -245,6 +245,21 @@ class Calculation(Base, AbstractCalculation):
         "polymorphic_identity": "calculation",
         #"with_polymorphic": "*"  # Eager load all subclass columns (commented out)
     }
+
+
+@event.listens_for(Calculation, "before_insert", propagate=True)
+def _same_created_and_updated_time(mapper, connection, target):
+    """
+    Give a new calculation one timestamp for both created_at and updated_at. The two
+    column defaults are separate calls and differed by microseconds, so a calculation
+    looked edited the moment it was saved. Values set explicitly are kept; the column
+    defaults still apply to inserts that bypass the model. (propagate=True: also for
+    Addition, Subtraction, Multiplication and Division.)
+    """
+    if target.created_at is None:
+        target.created_at = utcnow_naive()
+    if target.updated_at is None:
+        target.updated_at = target.created_at
 
 class Addition(Calculation):
     """

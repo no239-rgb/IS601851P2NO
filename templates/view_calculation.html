@@ -166,12 +166,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     showAlert('success', message);  // static/js/script.js
   }
 
-  // True if the calculation was changed after it was created. created_at and updated_at
-  // are set separately when it is saved and differ by microseconds, so comparing them
-  // exactly showed "Last Updated" for every calculation.
+  // True if the calculation was changed after it was created. A new calculation gets
+  // one timestamp for created_at and updated_at (app/models/calculation.py), and every
+  // edit sets a later updated_at, so an exact comparison is enough. (They used to differ
+  // by microseconds, and a 1-second threshold here missed edits made within a second.)
   function wasEdited(calc) {
-    if (!calc.updated_at) return false;
-    return new Date(calc.updated_at) - new Date(calc.created_at) > 1000;
+    return Boolean(calc.updated_at) && calc.updated_at !== calc.created_at;
   }
 
   // Get calc_id from Jinja
