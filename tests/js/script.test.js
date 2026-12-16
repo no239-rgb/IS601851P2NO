@@ -140,15 +140,16 @@ describe('parseNumberList', () => {
 describe('checkCalculation', () => {
     const { checkCalculation, OPERATION_TYPES } = loadScript();
 
-    test('accepts the four operation types', () => {
-        assert.deepEqual(plain(OPERATION_TYPES), ['addition', 'subtraction', 'multiplication', 'division']);
+    test('accepts the six operation types', () => {
+        assert.deepEqual(plain(OPERATION_TYPES),
+            ['addition', 'subtraction', 'multiplication', 'division', 'power', 'modulus']);
         for (const type of OPERATION_TYPES) {
             assert.equal(checkCalculation(type, [6, 3]), null, type);
         }
     });
 
     test('refuses an unknown operation type', () => {
-        for (const type of ['power', '', undefined, 'Addition']) {
+        for (const type of ['logarithm', '', undefined, 'Addition']) {
             assert.equal(checkCalculation(type, [1, 2]), 'Please choose a valid operation type.');
         }
     });
@@ -162,6 +163,33 @@ describe('checkCalculation', () => {
     test('allows 0 as the first number, and 0 in other operations', () => {
         assert.equal(checkCalculation('division', [0, 5]), null);
         assert.equal(checkCalculation('multiplication', [10, 0]), null);
+        assert.equal(checkCalculation('power', [10, 0]), null);       // 10^0 = 1
+    });
+
+    test('modulus: refuses 0 and -0 as any divisor, like division', () => {
+        for (const numbers of [[10, 0], [10, 3, -0]]) {
+            assert.equal(checkCalculation('modulus', numbers), 'Division by zero is not allowed.');
+        }
+        assert.equal(checkCalculation('modulus', [0, 5]), null);
+        assert.equal(checkCalculation('modulus', [-7, 3]), null);
+    });
+
+    test('power: the same rules as the server, on the running result', () => {
+        assert.equal(checkCalculation('power', [2, 3, 2]), null);
+        assert.equal(checkCalculation('power', [4, 0.5]), null);          // square root
+        assert.equal(checkCalculation('power', [-2, 3]), null);           // whole exponent
+        assert.equal(checkCalculation('power', [0, 2]), null);
+        assert.equal(checkCalculation('power', [0, -1]),
+            'Zero cannot be raised to a negative power.');
+        assert.equal(checkCalculation('power', [-8, 1 / 3]),
+            'A negative number cannot be raised to a fractional power.');
+        // (-2)^3 = -8, then -8^0.5: refused at the second step
+        assert.equal(checkCalculation('power', [-2, 3, 0.5]),
+            'A negative number cannot be raised to a fractional power.');
+        // 2^-1 = 0.5, then 0.5^-2 = 4: fine (zero only matters when the result is 0)
+        assert.equal(checkCalculation('power', [2, -1, -2]), null);
+        // Too large is left to the server (as for the other types)
+        assert.equal(checkCalculation('power', [10, 400]), null);
     });
 });
 
