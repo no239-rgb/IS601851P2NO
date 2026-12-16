@@ -28,6 +28,11 @@ class Settings(BaseSettings):
 
     # Security
     BCRYPT_ROUNDS: int = 12
+    # Rate limiting (app/auth/rate_limit.py): at most this many attempts per window,
+    # counted per client address (login: also per username). 0 turns a limit off.
+    LOGIN_RATE_LIMIT: int = 10
+    REGISTER_RATE_LIMIT: int = 5
+    RATE_LIMIT_WINDOW_SECONDS: int = 300
     # No CORS settings: the pages are served by this app, so the browser calls the API
     # from the same origin and CORS never applies. If a separate front end is added,
     # install CORSMiddleware in app/main.py with that front end's exact origin, not "*".

@@ -23,6 +23,10 @@ TEST_DATABASE_URL = (
     or DEFAULT_TEST_DATABASE_URL
 )
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
+# The suite logs in and registers far more often than real users would, so the rate
+# limits are off here; tests/integration/test_rate_limit.py turns them on itself.
+os.environ["LOGIN_RATE_LIMIT"] = "0"
+os.environ["REGISTER_RATE_LIMIT"] = "0"
 
 import pytest
 import requests

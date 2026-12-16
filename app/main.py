@@ -37,6 +37,7 @@ import uvicorn  # ASGI server for running FastAPI apps
 
 # Application imports
 from app.auth.dependencies import get_current_active_user, get_current_user, oauth2_scheme  # Authentication dependencies
+from app.auth import rate_limit  # Login/registration rate limits (429)
 from app.core.config import settings  # App settings (token lifetimes)
 from app.models.calculation import Calculation, utcnow_naive  # Database model for calculations
 from app.models.user import User  # Database model for users
@@ -212,10 +213,11 @@ def read_health():
     status_code=status.HTTP_201_CREATED,
     tags=["auth"]
 )
-def register(user_create: UserCreate, db: Session = Depends(get_db)):
+def register(user_create: UserCreate, request: Request, db: Session = Depends(get_db)):
     """
-    Create a new user account.
+    Create a new user account. Rate limited per client address (429 when over).
     """
+    rate_limit.enforce(db, request, "register")
     user_data = user_create.model_dump(exclude={"confirm_password"})
     try:
         user = User.register(db, user_data)
@@ -237,11 +239,13 @@ def register(user_create: UserCreate, db: Session = Depends(get_db)):
 # User Login Endpoints
 # ------------------------------------------------------------------------------
 @app.post("/auth/login", response_model=TokenResponse, tags=["auth"])
-def login_json(user_login: UserLogin, db: Session = Depends(get_db)):
+def login_json(user_login: UserLogin, request: Request, db: Session = Depends(get_db)):
     """
     Login with JSON payload (username & password).
     Returns an access token, refresh token, and user info.
+    Rate limited per client address and per username (429 when over).
     """
+    rate_limit.enforce(db, request, "login", user_login.username)
     auth_result = User.authenticate(db, user_login.username, user_login.password)
     if auth_result is None:
         raise HTTPException(
@@ -295,11 +299,13 @@ def logout(
 
 
 @app.post("/auth/token", tags=["auth"])
-def login_form(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
+def login_form(request: Request, form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
     """
     Login with form data (Swagger/UI).
     Returns an access token.
+    Rate limited like /auth/login (the same counts).
     """
+    rate_limit.enforce(db, request, "login", form_data.username)
     auth_result = User.authenticate(db, form_data.username, form_data.password)
     if auth_result is None:
         raise HTTPException(

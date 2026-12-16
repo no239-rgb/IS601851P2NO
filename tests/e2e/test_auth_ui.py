@@ -356,3 +356,35 @@ def test_login_success_without_json_shows_error_and_stores_nothing(page, base_ur
         "The server sent an unexpected response. Please try again.")
     assert page.evaluate("localStorage.getItem('access_token')") is None
     assert page.url == f"{base_url}/login"
+
+
+# 13. Rate limits (#43): the pages show the server's 429 message. The reply is faked,
+# so the test needs no real limit to be reached (the suite runs with the limits off).
+TOO_MANY = {"status": 429, "content_type": "application/json",
+            "headers": {"Retry-After": "120"},
+            "body": '{"detail": "Too many attempts. Please try again in 120 seconds."}'}
+
+
+@pytest.mark.e2e
+def test_login_too_many_attempts_shows_the_wait(page, base_url):
+    page.route("**/auth/login", lambda route: route.fulfill(**TOO_MANY))
+    page.goto(f"{base_url}/login")
+    page.fill("#username", "someone")
+    page.fill("#password", PASSWORD)
+    page.click("button[type=submit]")
+
+    expect(page.locator("#errorMessage")).to_have_text(
+        "Too many attempts. Please try again in 120 seconds.")
+    assert page.evaluate("localStorage.getItem('access_token')") is None
+
+
+@pytest.mark.e2e
+def test_register_too_many_attempts_shows_the_wait(page, base_url):
+    page.route("**/auth/register", lambda route: route.fulfill(**TOO_MANY))
+    page.goto(f"{base_url}/register")
+    fill_registration_form(page, new_user())
+    page.click("button[type=submit]")
+
+    expect(page.locator("#errorMessage")).to_have_text(
+        "Too many attempts. Please try again in 120 seconds.")
+    expect(page.locator("button[type=submit]")).to_be_enabled()
