@@ -54,7 +54,8 @@ def test_user_without_calculations(db_session):
     report = stats(make_user(db_session))
     assert report["total"] == 0 and report["most_used"] == []
     assert [e["type"] for e in report["by_type"]] == ["addition", "subtraction",
-                                                      "multiplication", "division"]
+                                                      "multiplication", "division",
+                                                      "power", "modulus"]
     assert all(e["count"] == 0 and e["average"] is None for e in report["by_type"])
     assert report["first_at"] is None and report["average"] is None
 
