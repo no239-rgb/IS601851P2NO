@@ -246,6 +246,20 @@ class Calculation(Base, AbstractCalculation):
         #"with_polymorphic": "*"  # Eager load all subclass columns (commented out)
     }
 
+    def __init__(self, **kwargs):
+        """
+        Only the types can be created (Addition, ...; usually via Calculation.create).
+        A bare Calculation would be saved with type "calculation", which is not a
+        CalculationType, and the API would then fail with 500 on that user's whole
+        history (#28). Rows read from the database don't call __init__, so loading is
+        unaffected.
+        """
+        if type(self) is Calculation:
+            raise TypeError(
+                "Calculation is a base class: use Calculation.create(type, user_id, inputs) "
+                "or one of its types (Addition, Subtraction, Multiplication, Division)")
+        super().__init__(**kwargs)
+
 
 @event.listens_for(Calculation, "before_insert", propagate=True)
 def _same_created_and_updated_time(mapper, connection, target):
