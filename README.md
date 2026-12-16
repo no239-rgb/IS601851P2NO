@@ -26,6 +26,11 @@ pytest tests/unit/
 ```
 When only unit tests are collected, the test setup skips the database, so these run with PostgreSQL stopped. Any run that includes integration or e2e tests needs the database (step 4).
 
+The shared page helpers in `static/js/script.js` (number parsing, calculation checks, error messages, alerts) have their own unit tests in `tests/js/`, run with Node's built-in test runner (Node 24 or later; no `npm install` needed):
+```bash
+node --test "tests/js/*.test.js"
+```
+
 ### 4. PostgreSQL Test Setup & Running Full Test Suite Locally
 Start the PostgreSQL container (`User: postgres` / `Password: postgres` / `Database: fastapi_db` on `localhost:5432`, matching `docker-compose.yml`):
 ```bash
@@ -118,7 +123,7 @@ tailwindcss-linux-x64 -i static/css/tailwind.input.css -o static/css/tailwind.cs
 ## II. DockerHub & CI/CD 
 * DockerHub URL: https://hub.docker.com/r/nosaomoregie/601_p2no
 * Matching Docker Image Tag: `nosaomoregie/601_p2no:latest` and `nosaomoregie/601_p2no:<commit-sha>` where 40 character `<commit-sha>` can be found in latest `deploy` under `Actions` in `Run actions/checkout@v7` as the last line.
-* Matching Workflow: `CI/CD` (`.github/workflows/test.yml` on branch `main`): `test` (unit, integration and Playwright tests against PostgreSQL 17), `security` (Trivy image scan) and `deploy` (push to Docker Hub for `linux/amd64` and `linux/arm64`).
+* Matching Workflow: `CI/CD` (`.github/workflows/test.yml` on branch `main`): `test` (JavaScript unit tests, then Python unit, integration and Playwright tests against PostgreSQL 17), `security` (Trivy image scan) and `deploy` (push to Docker Hub for `linux/amd64` and `linux/arm64`).
 
 Example docker pull:
 ```bash

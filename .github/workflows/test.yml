@@ -30,6 +30,16 @@ jobs:
         with:
           python-version: '3.12'
           
+      # Node, only for the JavaScript unit tests (tests/js, Node's built-in test runner;
+      # no npm packages, so no package cache). Same major version as used locally.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Run JavaScript tests
+        run: node --test "tests/js/*.test.js"
+
       - uses: actions/cache@v6
         with:
           path: ~/.cache/pip
