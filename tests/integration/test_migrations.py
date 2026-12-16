@@ -22,7 +22,8 @@ from app.database_init import (ALEMBIC_INI, VERSION_TABLE, drop_db, init_db, met
                                schema_differences)
 
 HEAD = ScriptDirectory.from_config(Config(str(ALEMBIC_INI))).get_current_head()
-APP_TABLES = {"users", "calculations", "revoked_tokens"}
+APP_TABLES = {"users", "calculations", "revoked_tokens", "auth_attempts"}
+BASELINE = "c17cf018d747"
 
 
 @pytest.fixture
@@ -93,7 +94,8 @@ def test_migrations_build_exactly_the_tables_create_all_builds(scratch):
 
     assert migrated == made_by_create_all
     index_definitions = {name: definition for _, name, definition in migrated["indexes"]}
-    assert len(index_definitions) == 10  # 3 primary keys, 5 on users, 2 on calculations
+    # 4 primary keys, 5 on users, 2 on calculations, 2 on auth_attempts
+    assert len(index_definitions) == 13
     assert "(lower((username)::text))" in index_definitions["uq_users_username_lower"]
     assert "(lower((email)::text))" in index_definitions["uq_users_email_lower"]
     with scratch.connect() as conn:
@@ -149,6 +151,27 @@ def test_database_made_before_migrations_that_differs_is_refused(scratch, damage
     assert named in str(error.value)
     assert VERSION_TABLE not in tables(scratch)
     assert schema_snapshot(scratch.schema_name) == before
+
+
+def test_database_at_the_baseline_is_upgraded_and_keeps_its_data(scratch):
+    """A database migrated before auth_attempts existed gets it on the next start."""
+    with scratch.begin() as conn:
+        config = Config(str(ALEMBIC_INI))
+        config.attributes["connection"] = conn
+        command.upgrade(config, BASELINE)
+        conn.execute(text(
+            "INSERT INTO users (id, username, email, password, first_name, last_name,"
+            " created_at, updated_at) VALUES (gen_random_uuid(), 'kept', 'kept@example.com',"
+            " 'x', 'K', 'E', now(), now())"))
+    assert "auth_attempts" not in tables(scratch)
+
+    init_db(bind=scratch)
+
+    assert version(scratch) == [HEAD] != [BASELINE]
+    assert tables(scratch) == APP_TABLES | {VERSION_TABLE}
+    with scratch.connect() as conn:
+        assert conn.execute(text("SELECT username FROM users")).scalars().all() == ["kept"]
+        assert schema_differences(conn) == []
 
 
 def test_simultaneous_startups_migrate_once(scratch):
