@@ -1,0 +1,276 @@
+{% extends "layout.html" %}
+{% block title %}Reports{% endblock %}
+
+{% block content %}
+<!-- Error/Success Alerts (static/js/script.js showAlert) -->
+<div id="errorAlert"
+     class="hidden bg-red-100 border border-red-500 text-red-800 px-4 py-3 rounded-md mb-4 transition-all duration-300">
+  <div class="flex items-center">
+    <svg class="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 20 20">
+      <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"></path>
+    </svg>
+    <span id="errorMessage" class="block sm:inline"></span>
+  </div>
+</div>
+<div id="successAlert"
+     class="hidden bg-green-100 border border-green-500 text-green-800 px-4 py-3 rounded-md mb-4 transition-all duration-300">
+  <div class="flex items-center">
+    <span id="successMessage" class="block sm:inline"></span>
+  </div>
+</div>
+
+<div class="flex items-center justify-between mb-6">
+  <h1 class="text-2xl font-bold text-gray-800">Reports</h1>
+  <a id="backToDashboard" href="/dashboard" class="text-blue-700 hover:text-blue-900 font-medium">&larr; Back to Dashboard</a>
+</div>
+
+<!-- Period filter -->
+<div class="bg-white shadow-lg rounded-lg mb-6 p-6 border border-gray-100">
+  <h2 class="text-xl font-bold mb-4 text-gray-800">Period</h2>
+  <form id="periodForm" class="flex flex-col md:flex-row md:items-end gap-4" novalidate>
+    <div>
+      <label for="periodFrom" class="block text-sm font-medium text-gray-700 mb-1">From</label>
+      <input type="date" id="periodFrom" class="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 py-2">
+    </div>
+    <div>
+      <label for="periodTo" class="block text-sm font-medium text-gray-700 mb-1">To</label>
+      <input type="date" id="periodTo" class="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 py-2">
+    </div>
+    <div class="flex gap-2">
+      <button type="submit" id="periodApply"
+              class="bg-blue-700 text-white px-6 py-2 rounded-md hover:bg-blue-800 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 font-medium">
+        Apply
+      </button>
+      <button type="button" id="periodClear"
+              class="bg-gray-200 text-gray-800 px-6 py-2 rounded-md hover:bg-gray-300 transition-colors duration-200 font-medium">
+        All time
+      </button>
+    </div>
+  </form>
+  <p class="text-sm text-gray-600 mt-3">Showing: <span id="periodLabel" class="font-medium">All time</span></p>
+</div>
+
+<!-- Loading / error states -->
+<div id="loadingState" class="bg-white shadow-lg rounded-lg p-6 border border-gray-100 text-gray-600">Loading report&hellip;</div>
+<div id="errorState" class="hidden bg-white shadow-lg rounded-lg p-6 border border-gray-100">
+  <p id="errorStateMessage" class="text-red-700"></p>
+  <button id="retryButton" class="mt-3 bg-blue-700 text-white px-4 py-2 rounded">Try again</button>
+</div>
+
+<div id="reportContent" class="hidden">
+  <!-- Summary cards -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <div class="bg-white shadow-lg rounded-lg p-5 border border-gray-100">
+      <p class="text-sm text-gray-600">Calculations</p>
+      <p id="statTotal" class="text-2xl font-bold text-gray-800"></p>
+    </div>
+    <div class="bg-white shadow-lg rounded-lg p-5 border border-gray-100">
+      <p class="text-sm text-gray-600">Most used</p>
+      <p id="statMostUsed" class="text-2xl font-bold text-gray-800 capitalize"></p>
+    </div>
+    <div class="bg-white shadow-lg rounded-lg p-5 border border-gray-100">
+      <p class="text-sm text-gray-600">Average result</p>
+      <p id="statAverage" class="text-2xl font-bold text-gray-800 break-all"></p>
+    </div>
+    <div class="bg-white shadow-lg rounded-lg p-5 border border-gray-100">
+      <p class="text-sm text-gray-600">Latest calculation</p>
+      <p id="statLast" class="text-lg font-bold text-gray-800"></p>
+    </div>
+  </div>
+
+  <p id="emptyState" class="hidden bg-white shadow-lg rounded-lg p-6 mb-6 border border-gray-100 text-gray-600"></p>
+
+  <!-- Per-type table with share bars -->
+  <div class="bg-white shadow-lg rounded-lg p-6 border border-gray-100">
+    <h2 class="text-xl font-bold mb-4 text-gray-800">By operation type</h2>
+    <div class="overflow-x-auto rounded-lg border border-gray-200">
+      <table class="min-w-full table-auto">
+        <thead class="bg-gray-50">
+          <tr>
+            <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Type</th>
+            <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Count</th>
+            <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Share</th>
+            <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Average</th>
+            <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Smallest</th>
+            <th class="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Largest</th>
+          </tr>
+        </thead>
+        <tbody id="typeTableBody" class="bg-white divide-y divide-gray-200"></tbody>
+        <tfoot class="bg-gray-50 font-semibold">
+          <tr id="allTypesRow">
+            <td class="px-4 py-3 text-gray-800">All types</td>
+            <td class="px-4 py-3 text-gray-800" data-field="count"></td>
+            <td class="px-4 py-3"></td>
+            <td class="px-4 py-3 text-gray-800" data-field="average"></td>
+            <td class="px-4 py-3 text-gray-800" data-field="minimum"></td>
+            <td class="px-4 py-3 text-gray-800" data-field="maximum"></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  // Pages are public; the API needs the token. Without one, go to the login page.
+  if (!localStorage.getItem('access_token')) {
+    window.location.href = '/login';
+    return;
+  }
+
+  const form = document.getElementById('periodForm');
+  const fromInput = document.getElementById('periodFrom');
+  const toInput = document.getElementById('periodTo');
+  const states = ['loadingState', 'errorState', 'reportContent'];
+  let currentRange = {};  // the period being shown ({} = all time)
+
+  // The date pickers can't go past today (typed dates are checked in periodToRange)
+  const today = localDateString(new Date());  // static/js/script.js
+  fromInput.max = today;
+  toInput.max = today;
+
+  function showOnly(id) {
+    states.forEach(state => document.getElementById(state).classList.toggle('hidden', state !== id));
+  }
+
+  function typeName(type) {
+    return type.charAt(0).toUpperCase() + type.slice(1);
+  }
+
+  function describePeriod(from, to) {
+    const day = value => localMidnight(value).toLocaleDateString(undefined,
+      { year: 'numeric', month: 'short', day: 'numeric' });
+    if (from && to) return `${day(from)} – ${day(to)}`;
+    if (from) return `From ${day(from)}`;
+    if (to) return `Up to ${day(to)}`;
+    return 'All time';
+  }
+
+  function cell(text, extraClass = '') {
+    const td = document.createElement('td');
+    td.className = `px-4 py-3 text-gray-800 ${extraClass}`;
+    td.textContent = text;
+    return td;
+  }
+
+  // One row per type; the bar's width is the type's share of all calculations
+  function typeRow(entry, total) {
+    const row = document.createElement('tr');
+    row.dataset.type = entry.type;
+    const share = shareOfTotal(entry.count, total);  // static/js/script.js
+    row.appendChild(cell(typeName(entry.type), 'font-medium'));
+    row.appendChild(cell(String(entry.count))).dataset.field = 'count';
+
+    const shareCell = document.createElement('td');
+    shareCell.className = 'px-4 py-3';
+    shareCell.dataset.field = 'share';
+    const track = document.createElement('div');
+    track.className = 'w-32 bg-gray-200 rounded h-3 inline-block align-middle mr-2';
+    const bar = document.createElement('div');
+    bar.className = 'share-bar bg-blue-600 h-3 rounded';
+    bar.style.width = `${share}%`;
+    track.appendChild(bar);
+    const label = document.createElement('span');
+    label.className = 'text-sm text-gray-700';
+    label.textContent = `${share}%`;
+    shareCell.append(track, label);
+    row.appendChild(shareCell);
+
+    row.appendChild(cell(formatNumber(entry.average))).dataset.field = 'average';
+    row.appendChild(cell(formatNumber(entry.minimum))).dataset.field = 'minimum';
+    row.appendChild(cell(formatNumber(entry.maximum))).dataset.field = 'maximum';
+    return row;
+  }
+
+  function render(report) {
+    document.getElementById('statTotal').textContent = String(report.total);
+    document.getElementById('statMostUsed').textContent =
+      report.most_used.length ? report.most_used.join(', ') : '—';
+    document.getElementById('statAverage').textContent = formatNumber(report.average);
+    document.getElementById('statLast').textContent = report.last_at
+      ? new Date(report.last_at).toLocaleString(undefined,
+          { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+      : '—';
+
+    const empty = document.getElementById('emptyState');
+    empty.textContent = Object.keys(currentRange).length
+      ? 'No calculations in this period.'
+      : 'No calculations yet. Add some on the dashboard to see your report.';
+    empty.classList.toggle('hidden', report.total > 0);
+
+    const body = document.getElementById('typeTableBody');
+    body.replaceChildren(...report.by_type.map(entry => typeRow(entry, report.total)));
+
+    const all = document.getElementById('allTypesRow');
+    all.querySelector('[data-field="count"]').textContent = String(report.total);
+    all.querySelector('[data-field="average"]').textContent = formatNumber(report.average);
+    all.querySelector('[data-field="minimum"]').textContent = formatNumber(report.minimum);
+    all.querySelector('[data-field="maximum"]').textContent = formatNumber(report.maximum);
+    showOnly('reportContent');
+  }
+
+  async function loadReport() {
+    showOnly('loadingState');
+    try {
+      const query = new URLSearchParams(currentRange).toString();
+      const response = await fetch(`/calculations/stats${query ? `?${query}` : ''}`, {
+        headers: { 'Authorization': `Bearer ${localStorage.getItem('access_token')}` }
+      });
+      const data = await readJson(response);  // static/js/script.js
+      if (response.status === 401) {
+        clearSession();
+        window.location.href = '/login';
+        return;
+      }
+      if (!response.ok) {
+        throw new Error(apiErrorMessage(data, 'Could not load the report.'));
+      }
+      if (!data || !Array.isArray(data.by_type)) {
+        throw new Error(UNEXPECTED_RESPONSE);
+      }
+      render(data);
+    } catch (error) {
+      document.getElementById('errorStateMessage').textContent =
+        error.message || 'Could not load the report.';
+      showOnly('errorState');
+    }
+  }
+
+  // Apply: check the period in the browser first; a bad one is not sent
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    // A partly typed date leaves the input's value empty; don't read that as "no date"
+    if (fromInput.validity.badInput || toInput.validity.badInput) {
+      showAlert('error', 'Please enter a valid date.');
+      return;
+    }
+    const range = periodToRange(fromInput.value, toInput.value, localDateString(new Date()));
+    if (range.error) {
+      showAlert('error', range.error);
+      return;
+    }
+    hideAlert('error');
+    currentRange = range;
+    document.getElementById('periodLabel').textContent =
+      describePeriod(fromInput.value, toInput.value);
+    loadReport();
+  });
+
+  document.getElementById('periodClear').addEventListener('click', () => {
+    fromInput.value = '';
+    toInput.value = '';
+    hideAlert('error');
+    currentRange = {};
+    document.getElementById('periodLabel').textContent = 'All time';
+    loadReport();
+  });
+
+  document.getElementById('retryButton').addEventListener('click', loadReport);
+
+  loadReport();
+});
+</script>
+{% endblock %}
