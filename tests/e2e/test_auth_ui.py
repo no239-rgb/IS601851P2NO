@@ -263,7 +263,9 @@ def test_logout_cancel_keeps_session(page, base_url):
     page.on("dialog", lambda d: (dialogs.append(d.message), d.dismiss()))
 
     page.click("#layoutLogoutBtn")
-    page.wait_for_timeout(1000)
+    # A round trip to the page returns only after the click's handlers have run, so
+    # any second confirm dialog would already have been recorded (no fixed wait needed)
+    page.evaluate("() => true")
 
     assert len(dialogs) == 1, dialogs
     assert page.url == f"{base_url}/dashboard"
