@@ -9,6 +9,10 @@
 // the 5 s fade timer starts, only runs on a later tick: the tests step to the fade first.)
 'use strict';
 
+// One fixed timezone (with a daylight-saving change) for the Reports date helpers, so
+// the results don't depend on the machine running the tests.
+process.env.TZ = 'America/New_York';
+
 const { test, describe, beforeEach, afterEach, mock } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -62,7 +66,8 @@ function loadScript({ storage = new FakeStorage(), elements = {} } = {}) {
     vm.runInContext(SCRIPT, context, { filename: 'static/js/script.js' });
     return vm.runInContext(`({ apiErrorMessage, parseNumberList, clearSession, readJson,
         showAlert, hideAlert, checkCalculation, SESSION_KEYS, OPERATION_TYPES,
-        UNEXPECTED_RESPONSE })`, context);
+        UNEXPECTED_RESPONSE, localDateString, localMidnight, periodToRange, formatNumber,
+        shareOfTotal })`, context);
 }
 
 // Values created in the script's context have that context's Array/Object prototypes,
@@ -260,5 +265,100 @@ describe('showAlert and hideAlert (mock clock)', () => {
     test('does nothing on a page without the alert elements', () => {
         const bare = loadScript({ elements: {} });
         assert.doesNotThrow(() => { bare.showAlert('error', 'x'); bare.hideAlert('error'); });
+    });
+});
+
+describe('Reports: dates and periods (America/New_York)', () => {
+    const { localDateString, localMidnight, periodToRange } = loadScript();
+    const TODAY = '2026-12-16';
+
+    test('localDateString gives the local calendar day', () => {
+        // 03:00 UTC on Dec 16 is still Dec 15 in New York
+        assert.equal(localDateString(new Date('2026-12-16T03:00:00Z')), '2026-12-15');
+        assert.equal(localDateString(new Date('2026-03-05T12:00:00Z')), '2026-03-05');
+    });
+
+    test('localMidnight refuses dates that do not exist', () => {
+        for (const bad of ['2026-02-30', '2026-13-01', '2026-1-5', '', 'abc', '2026-12-16T00:00']) {
+            assert.equal(localMidnight(bad), null, bad);
+        }
+        assert.equal(localMidnight('2024-02-29').toISOString(), '2024-02-29T05:00:00.000Z');
+    });
+
+    test('no dates means all time', () => {
+        assert.deepEqual(plain(periodToRange('', '', TODAY)), {});
+    });
+
+    test('local days become UTC, and the last day is included in full', () => {
+        assert.deepEqual(plain(periodToRange('2026-12-01', '2026-12-16', TODAY)),
+            { start: '2026-12-01T05:00:00.000Z', end: '2026-12-17T05:00:00.000Z' });
+    });
+
+    test('one day: from and to the same day', () => {
+        assert.deepEqual(plain(periodToRange('2026-12-16', '2026-12-16', TODAY)),
+            { start: '2026-12-16T05:00:00.000Z', end: '2026-12-17T05:00:00.000Z' });
+    });
+
+    test('only a start, or only an end', () => {
+        assert.deepEqual(plain(periodToRange('2026-12-01', '', TODAY)),
+            { start: '2026-12-01T05:00:00.000Z' });
+        assert.deepEqual(plain(periodToRange('', '2026-12-01', TODAY)),
+            { end: '2026-12-02T05:00:00.000Z' });
+    });
+
+    test('a day with a daylight-saving change ends at the right midnight', () => {
+        // Clocks go forward on 8 March 2026: midnight is 05:00Z before, 04:00Z after
+        assert.deepEqual(plain(periodToRange('2026-03-08', '2026-03-08', TODAY)),
+            { start: '2026-03-08T05:00:00.000Z', end: '2026-03-09T04:00:00.000Z' });
+    });
+
+    test('refuses a start after the end', () => {
+        assert.deepEqual(plain(periodToRange('2026-12-10', '2026-12-01', TODAY)),
+            { error: 'The start date must be on or before the end date.' });
+    });
+
+    test('refuses future dates', () => {
+        for (const [from, to] of [['2026-12-17', ''], ['', '2026-12-17'], ['2026-12-01', '2999-01-01']]) {
+            assert.deepEqual(plain(periodToRange(from, to, TODAY)),
+                { error: 'Dates cannot be in the future.' }, `${from}..${to}`);
+        }
+    });
+
+    test('refuses dates that do not exist', () => {
+        assert.deepEqual(plain(periodToRange('2026-02-30', '', TODAY)),
+            { error: 'Please enter a valid date.' });
+        assert.deepEqual(plain(periodToRange('', 'tomorrow', TODAY)),
+            { error: 'Please enter a valid date.' });
+    });
+});
+
+describe('Reports: numbers', () => {
+    const { formatNumber, shareOfTotal } = loadScript();
+
+    test('formatNumber: ordinary values with separators and up to 6 decimals', () => {
+        assert.equal(formatNumber(0), '0');
+        assert.equal(formatNumber(7.25), '7.25');
+        assert.equal(formatNumber(1234567.891), '1,234,567.891');
+        assert.equal(formatNumber(1 / 3), '0.333333');
+        assert.equal(formatNumber(-42), '-42');
+    });
+
+    test('formatNumber: huge and tiny values in short exponent form', () => {
+        assert.equal(formatNumber(1.7e308), '1.7e+308');
+        assert.equal(formatNumber(-1.23456789e20), '-1.2346e+20');
+        assert.equal(formatNumber(1.5e-9), '1.5e-9');
+    });
+
+    test('formatNumber: a dash when there is no value', () => {
+        for (const value of [null, undefined, NaN, Infinity, '5']) {
+            assert.equal(formatNumber(value), '—', String(value));
+        }
+    });
+
+    test('shareOfTotal: whole percentages, 0 when there is nothing', () => {
+        assert.equal(shareOfTotal(1, 3), 33);
+        assert.equal(shareOfTotal(2, 3), 67);
+        assert.equal(shareOfTotal(4, 4), 100);
+        assert.equal(shareOfTotal(0, 0), 0);
     });
 });
