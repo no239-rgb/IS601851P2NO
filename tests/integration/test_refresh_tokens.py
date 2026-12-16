@@ -9,7 +9,7 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from jose import jwt
+import jwt
 from pydantic import ValidationError
 
 from app.core.config import Settings, settings
