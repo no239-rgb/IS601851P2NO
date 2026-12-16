@@ -31,7 +31,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.exc import SQLAlchemyError
 from playwright.sync_api import sync_playwright, Browser, Page
 
-from app.database import Base, get_engine, get_sessionmaker
+from app.database import get_engine, get_sessionmaker
 from app.models.user import User
 from app.core.config import settings
 from app.database_init import init_db, drop_db
@@ -130,9 +130,9 @@ def setup_test_database(request):
 
     logger.info("Setting up test database...")
     try:
-        Base.metadata.drop_all(bind=test_engine)
-        Base.metadata.create_all(bind=test_engine)
-        init_db()
+        # Start empty, then build the tables with the app's migrations (as the app does)
+        drop_db(bind=test_engine)
+        init_db(bind=test_engine)
         logger.info("Test database initialized.")
     except Exception as e:
         logger.error(f"Error setting up test database: {str(e)}")
@@ -142,7 +142,7 @@ def setup_test_database(request):
 
     if not request.config.getoption("--preserve-db"):
         logger.info("Dropping test database tables...")
-        drop_db()
+        drop_db(bind=test_engine)
 
 @pytest.fixture
 def db_session() -> Generator[Session, None, None]:
