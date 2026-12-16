@@ -86,19 +86,26 @@ def managed_db_session():
 # ======================================================================================
 # Server Startup / Healthcheck
 # ======================================================================================
-def wait_for_server(url: str, timeout: int = 30) -> bool:
+def wait_for_server(url: str, timeout: int = 30, process: subprocess.Popen = None) -> bool:
     """
     Wait for the server to be ready by repeatedly issuing GET requests until
     we receive a 200 status code or hit the timeout.
+
+    Each request has its own time limit, so a server that accepts the connection but
+    never answers cannot hang the test run, and every failed attempt is followed by a
+    short pause (a non-200 reply used to be retried at once, in a busy loop). If the
+    server process has already exited (e.g. an import error), give up at once.
     """
     start_time = time.time()
     while (time.time() - start_time) < timeout:
+        if process is not None and process.poll() is not None:
+            return False
         try:
-            response = requests.get(url)
-            if response.status_code == 200:
+            if requests.get(url, timeout=5).status_code == 200:
                 return True
-        except requests.exceptions.ConnectionError:
-            time.sleep(1)
+        except requests.exceptions.RequestException:
+            pass
+        time.sleep(0.5)
     return False
 
 class ServerStartupError(Exception):
@@ -197,12 +204,18 @@ def find_available_port() -> int:
         return s.getsockname()[1]
 
 @pytest.fixture(scope="session")
-def fastapi_server():
+def fastapi_server(tmp_path_factory):
     """
     Start a FastAPI test server in a subprocess. If the chosen port (default: 8000)
     is already in use, find another available port. Wait until the server is up
     before yielding its base URL.
+
+    The server's output goes to a log file, not to a pipe. Nothing reads a pipe while
+    the tests run, and once it holds 64 KB (about 1,100 logged requests) the server
+    blocks on its next log line and stops answering. A file never fills up, and it
+    keeps the server's messages for when a test fails.
     """
+    log_path = tmp_path_factory.mktemp("server") / "uvicorn.log"
     base_port = 8000
     server_url = f'http://127.0.0.1:{base_port}/'
 
@@ -212,40 +225,38 @@ def fastapi_server():
             base_port = find_available_port()
             server_url = f'http://127.0.0.1:{base_port}/'
 
-    logger.info(f"Starting FastAPI server on port {base_port}...")
+    logger.info(f"Starting FastAPI server on port {base_port} (log: {log_path})...")
 
+    log_file = open(log_path, "w")
     process = subprocess.Popen(
         ['uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', str(base_port)],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
+        stdout=log_file,
+        stderr=subprocess.STDOUT,  # one file, in the order the server wrote it
         cwd='.'  # ensure the working directory is set correctly
     )
 
-    # IMPORTANT: Use the /health endpoint for the check!
-    health_url = f"{server_url}health"
-    if not wait_for_server(health_url, timeout=30):
-        stderr = process.stderr.read()
-        logger.error(f"Server failed to start. Uvicorn error: {stderr}")
-        process.terminate()
-        raise ServerStartupError(f"Failed to start test server on {health_url}")
-
-    logger.info(f"Test server running on {server_url}.")
-    yield server_url
-
-    logger.info("Stopping test server...")
-    process.terminate()
     try:
-        process.wait(timeout=5)
-        logger.info("Test server stopped.")
-    except subprocess.TimeoutExpired:
-        process.kill()
-        process.wait()
-        logger.warning("Test server forcefully stopped.")
+        # IMPORTANT: Use the /health endpoint for the check!
+        health_url = f"{server_url}health"
+        if not wait_for_server(health_url, timeout=30, process=process):
+            log_file.flush()
+            logger.error(f"Server failed to start. Uvicorn output:\n{log_path.read_text()}")
+            raise ServerStartupError(f"Failed to start test server on {health_url}")
+
+        logger.info(f"Test server running on {server_url}.")
+        yield server_url
     finally:
-        # Close the output pipes (otherwise Python reports them as unclosed files)
-        process.stdout.close()
-        process.stderr.close()
+        logger.info("Stopping test server...")
+        process.terminate()
+        try:
+            process.wait(timeout=5)
+            logger.info("Test server stopped.")
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+            logger.warning("Test server forcefully stopped.")
+        finally:
+            log_file.close()
 
 # ======================================================================================
 # Playwright Fixtures for UI Testing
