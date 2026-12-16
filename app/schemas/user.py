@@ -56,11 +56,11 @@ class UserCreate(UserBase):
         examples=["SecurePass123!"],
         description="User's password (8-72 characters)"
     )
+    # No length limits of its own: it only has to match password (checked below), and
+    # its own limits repeated every password length error (bug #49).
     confirm_password: str = Field(
-        min_length=8,
-        max_length=PASSWORD_MAX_BYTES,
         examples=["SecurePass123!"],
-        description="Password confirmation"
+        description="Password confirmation (must match password)"
     )
 
     @model_validator(mode='after')
@@ -193,12 +193,11 @@ class PasswordUpdate(BaseModel):
         examples=["NewPass123!"],
         description="New password (8-72 characters)"
     )
+    # No length limits of its own; it only has to match new_password (see confirm_password)
     confirm_new_password: str = Field(
         ...,
-        min_length=8,
-        max_length=PASSWORD_MAX_BYTES,
         examples=["NewPass123!"],
-        description="Confirm new password"
+        description="Confirm new password (must match new password)"
     )
 
     @model_validator(mode='after')
