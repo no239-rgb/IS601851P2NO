@@ -1,0 +1,29 @@
+# Files that `docker build` / `docker compose build` must not copy into the image
+# (Dockerfile: COPY . .). Without this file a local build copied everything in the
+# project folder, including the JWT secrets in .env, the host's venv (300+ MB, built
+# for this machine, not the image) and the git history. CI builds from the Git
+# checkout, which has none of these, so its images are unchanged.
+# docker compose still mounts the project folder at /app (docker-compose.yml), so the
+# running compose app reads .env from the mount, as before.
+
+# Secrets and local settings
+.env
+.env.*
+CLAUDE.local.md
+.claude
+
+# Version control
+.git
+
+# Python environments and caches
+venv
+.venv
+**/__pycache__
+**/*.py[cod]
+.pytest_cache
+
+# Test and coverage output
+.coverage
+.coverage.*
+htmlcov
+test-results
