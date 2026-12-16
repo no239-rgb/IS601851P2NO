@@ -37,6 +37,8 @@ class CalculationType(str, Enum):
     SUBTRACTION = "subtraction"
     MULTIPLICATION = "multiplication"
     DIVISION = "division"
+    POWER = "power"        # Phase 8: (a ** b) ** c ..., left to right
+    MODULUS = "modulus"    # Phase 8: remainder, a mod b mod c ..., left to right
 
 class CalculationBase(BaseModel):
     """
@@ -117,7 +119,9 @@ class CalculationBase(BaseModel):
         This validator runs after the model is created and performs
         business logic validation:
         1. Ensures there are at least 2 numbers for any calculation
-        2. For division, ensures that no divisor is zero
+        2. For division and modulus, ensures that no divisor is zero
+        (Power's rules depend on the running result, e.g. (-2) ** 3 then ** 0.5, so
+        they are checked when the result is calculated: app/models/calculation.py.)
         
         Returns:
             CalculationBase: The validated model
@@ -129,7 +133,7 @@ class CalculationBase(BaseModel):
             raise ValueError("At least two numbers are required for calculation")
         if not all(math.isfinite(x) for x in self.inputs):
             raise ValueError("Inputs must be finite numbers")
-        if self.type == CalculationType.DIVISION:
+        if self.type in (CalculationType.DIVISION, CalculationType.MODULUS):
             # Prevent division by zero (skip the first value as numerator)
             if any(x == 0 for x in self.inputs[1:]):
                 raise ValueError("Cannot divide by zero")
