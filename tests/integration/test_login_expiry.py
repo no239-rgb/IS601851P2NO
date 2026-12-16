@@ -7,7 +7,7 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from jose import jwt
+import jwt
 
 from app.core.config import settings
 from app.main import app
@@ -42,7 +42,7 @@ def test_login_expires_at_uses_the_setting(db_session):
 def test_login_expires_at_matches_the_token(db_session):
     """The browser's stored expiry and the token's own exp claim agree."""
     body = register_and_login(TestClient(app))
-    exp_claim = jwt.get_unverified_claims(body["access_token"])["exp"]
+    exp_claim = jwt.decode(body["access_token"], options={"verify_signature": False})["exp"]
     expires_at = datetime.fromisoformat(body["expires_at"].replace("Z", "+00:00"))
     assert abs(expires_at.timestamp() - exp_claim) < 60
 
