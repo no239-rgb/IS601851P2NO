@@ -198,6 +198,7 @@ Front end performing each BREAD operation and the final-project features (in `do
 | Reports | [10-reports.png](docs/screenshots/10-reports.png) |
 | Power and modulus | [11-power-modulus.png](docs/screenshots/11-power-modulus.png) |
 | Validation: power | [12-validation-power.png](docs/screenshots/12-validation-power.png) |
+| CI/CD failure cause (GitHub Actions Docker outage, 2026-12-16) | [13-github-docker-down.png](docs/screenshots/13-github-docker-down.png) |
 
 The screenshots of the successful GitHub Actions run and of the image on Docker Hub are taken from the final push and submitted separately as PDFs.
 
