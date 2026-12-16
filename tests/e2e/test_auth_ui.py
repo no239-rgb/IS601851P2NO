@@ -87,6 +87,8 @@ def test_login_success_stores_jwt(page, base_url):
     token = page.evaluate("localStorage.getItem('access_token')")
     assert token and token.count(".") == 2, "access_token should be a JWT stored in localStorage"
     assert page.evaluate("localStorage.getItem('username')") == user["username"]
+    # No refresh token any more (removed: nothing accepted it and logout couldn't revoke it)
+    assert page.evaluate("localStorage.getItem('refresh_token')") is None
 
     # The stored token is accepted by the API
     response = requests.get(f"{base_url}/calculations",
