@@ -21,13 +21,14 @@ from uuid import UUID  # For type validation of UUIDs in path parameters
 from typing import List
 
 # FastAPI imports
-from fastapi import Body, FastAPI, Depends, HTTPException, status, Request, Form
+from fastapi import Body, FastAPI, Depends, HTTPException, Query, status, Request, Form
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles  # For serving static files (CSS, JS)
 from fastapi.templating import Jinja2Templates  # For HTML templates
+from typing import Annotated
 
 from sqlalchemy.exc import IntegrityError  # Database errors
 from sqlalchemy.orm import Session  # SQLAlchemy database session
@@ -43,6 +44,8 @@ from app.models.calculation import Calculation, utcnow_naive  # Database model f
 from app.models.user import User  # Database model for users
 from app.models.revoked_token import RevokedToken  # Logged-out access tokens
 from app.schemas.calculation import CalculationBase, CalculationResponse, CalculationUpdate  # API request/response schemas
+from app.schemas.stats import CalculationStats, StatsPeriod  # Reports schemas
+from app.calculation_stats import calculation_stats  # Reports numbers
 from app.schemas.token import TokenResponse  # API token schema
 from app.schemas.user import UserCreate, UserResponse, UserLogin  # User schemas
 from app.database import get_db  # Database connection
@@ -225,6 +228,14 @@ def edit_calculation_page(request: Request, calc_id: str):
         HTMLResponse: Rendered template with calculation ID passed to frontend
     """
     return templates.TemplateResponse(request, "edit_calculation.html", {"calc_id": calc_id})
+
+@app.get("/dashboard/reports", response_class=HTMLResponse, tags=["web"])
+def reports_page(request: Request):
+    """
+    Reports page: totals and per-type numbers for the user's calculations, optionally
+    for a period. Its JavaScript calls GET /calculations/stats.
+    """
+    return templates.TemplateResponse(request, "reports.html")
 
 
 # ------------------------------------------------------------------------------
@@ -410,6 +421,26 @@ def list_calculations(
         .all()
     )
     return calculations
+
+
+# Reports: statistics for the user's calculations.
+# Declared before /calculations/{calc_id}, which would otherwise take "stats" as an id.
+@app.get("/calculations/stats", response_model=CalculationStats, tags=["calculations"])
+def read_calculation_stats(
+    period: Annotated[StatsPeriod, Query()],
+    current_user = Depends(get_current_active_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Totals for the current user's calculations: how many, the average, smallest and
+    largest result, the first and latest creation time, the most used type(s), and the
+    same numbers for each operation type (types not used are listed with 0).
+
+    Optional `start` and `end` (ISO 8601 with a timezone) limit it to calculations
+    created at or after `start` and before `end`; `start` must be before `end` (422).
+    Only the user's own calculations are ever counted.
+    """
+    return calculation_stats(db, current_user.id, period)
 
 
 # Read / Retrieve a Specific Calculation by ID

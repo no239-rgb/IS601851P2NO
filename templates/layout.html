@@ -72,6 +72,9 @@
   
         <!-- Right side: user greeting & logout -->
         <div class="flex items-center space-x-4">
+          <!-- Shown only when logged in (see the script below) -->
+          <a id="layoutReportsLink" href="/dashboard/reports"
+             class="hidden text-sm font-medium text-white hover:text-blue-200 transition-colors duration-200">Reports</a>
           <span id="layoutUserWelcome" class="text-sm font-medium text-white hidden md:block"></span>
           <button
             id="layoutLogoutBtn"
@@ -144,6 +147,12 @@
       } else {
         welcomeElement.classList.add('hidden');
       }
+    }
+
+    // Reports link: only for logged-in users
+    const reportsLink = document.getElementById('layoutReportsLink');
+    if (reportsLink && localStorage.getItem('access_token')) {
+      reportsLink.classList.remove('hidden');
     }
 
     // Logout button logic
