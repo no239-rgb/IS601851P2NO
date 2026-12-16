@@ -152,8 +152,8 @@ class User(Base):
         Returns:
             bool: True if password matches, False otherwise
         """
-        from app.auth.jwt import verify_password
-        return verify_password(plain_password, self.password)
+        from app.auth import jwt
+        return jwt.verify_password(plain_password, self.password)
 
     @classmethod
     def hash_password(cls, password: str) -> str:
@@ -237,7 +237,13 @@ class User(Base):
             or_(func.lower(cls.username) == login_name, func.lower(cls.email) == login_name)
         ).first()
 
-        if not user or not user.verify_password(password):
+        if user is None:
+            # Same bcrypt work as a wrong password, so timing doesn't reveal the account
+            # doesn't exist (#43); the result is always False.
+            from app.auth import jwt
+            jwt.verify_password(password, jwt.DUMMY_PASSWORD_HASH)
+            return None
+        if not user.verify_password(password):
             return None
 
         # Update the last_login timestamp
