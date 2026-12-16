@@ -299,10 +299,12 @@ class User(Base):
         expires_at is naive UTC.
         """
         from app.core.config import settings
-        from jose import jwt, JWTError
+        import jwt  # PyJWT
         try:
+            # algorithms is always restricted to the one the app signs with, so a token
+            # can't choose its own (e.g. "none" or another HMAC size).
             payload = jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=[settings.ALGORITHM])
-        except JWTError:
+        except jwt.PyJWTError:  # bad signature, expired, malformed, wrong algorithm...
             return None
         if payload.get("type") != "access":
             return None
