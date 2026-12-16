@@ -660,7 +660,7 @@ def test_view_shows_last_updated_only_after_an_edit(logged_in, base_url, user):
     expect(page.locator("#calcDetails")).to_contain_text("Created")
     expect(page.locator("#calcDetails")).not_to_contain_text("Last Updated")
 
-    page.wait_for_timeout(1500)  # an edit made more than a second after creation
+    # Edited straight away: no waiting, since any edit makes updated_at differ
     response = requests.put(f"{base_url}/calculations/{calc['id']}",
                             headers=user["headers"], json={"inputs": [5, 6]})
     assert response.status_code == 200
