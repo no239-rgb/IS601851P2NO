@@ -69,6 +69,19 @@ def login_in_browser(page, base_url: str, user: dict) -> None:
     expect(page.locator("#loadingRow")).to_have_count(0)
 
 
+def pause_clock(page) -> None:
+    """
+    Pause the page's clock, so its timers (alert fade-outs, row highlights, redirects)
+    fire only when the test moves time on with `page.clock.run_for(ms)`.
+
+    Call `page.clock.install()` before the first page loads: the clock then runs
+    normally while the pages load and log in, and is paused here once they are ready.
+    Tests that use this never race the page's timers, however slow the machine is.
+    """
+    # Jump one second ahead of the page's current time (pause_at only moves forward)
+    page.clock.pause_at(page.evaluate("Date.now()") / 1000 + 1)
+
+
 @pytest.fixture
 def user(base_url):
     return new_user(base_url)
@@ -390,15 +403,15 @@ def test_add_calculation_appears_in_table(logged_in, base_url, user):
 
 
 @pytest.mark.e2e
-def test_add_puts_new_calculation_first_and_highlights_it(logged_in, base_url, user):
+def test_add_puts_new_calculation_first_and_highlights_it(page, base_url, user):
     older = [create_calc(base_url, user, "addition", [n, 1]) for n in range(3)]
-    page = logged_in
-    page.reload()
-    expect(page.locator("#loadingRow")).to_have_count(0)
+    page.clock.install()
+    login_in_browser(page, base_url, user)
     # Existing history: newest first
     ids = page.locator("#calculationsTable tr").evaluate_all("rows => rows.map(r => r.dataset.id)")
     assert ids == [c["id"] for c in reversed(older)]
 
+    pause_clock(page)  # the highlight's 2-second timer runs only when the test says so
     page.select_option("#calcType", "multiplication")
     page.fill("#calcInputs", "7, 6")
     with page.expect_response("**/calculations") as response_info:
@@ -408,9 +421,13 @@ def test_add_puts_new_calculation_first_and_highlights_it(logged_in, base_url, u
     first_row = page.locator("#calculationsTable tr").first
     expect(first_row).to_have_attribute("data-id", new_id)
     expect(first_row).to_have_class(re.compile(r"\bbg-blue-50\b"))
-    # Only the new row is highlighted, and the highlight fades after 2 seconds
-    expect(page.locator("#calculationsTable tr.bg-blue-50")).to_have_count(1)
-    expect(page.locator("#calculationsTable tr.bg-blue-50")).to_have_count(0, timeout=5000)
+    # Only the new row is highlighted; it still is just before 2 seconds, and not after
+    highlighted = page.locator("#calculationsTable tr.bg-blue-50")
+    expect(highlighted).to_have_count(1)
+    page.clock.run_for(1900)
+    expect(highlighted).to_have_count(1)
+    page.clock.run_for(200)
+    expect(highlighted).to_have_count(0)
 
 
 @pytest.mark.e2e
@@ -549,27 +566,39 @@ def test_edit_result_too_large_shows_error_and_saves_nothing(logged_in, base_url
 # Bug #45: UI polish (alerts, clear button, Save during the redirect)
 # ---------------------------------------------------------------------------
 @pytest.mark.e2e
-def test_alert_timer_of_earlier_message_does_not_hide_newer_one(logged_in):
-    page = logged_in
+def test_alert_timer_of_earlier_message_does_not_hide_newer_one(page, base_url, user):
+    page.clock.install()
+    login_in_browser(page, base_url, user)
+    pause_clock(page)  # the alerts' 5-second timers run only when the test says so
+    alert = page.locator("#errorAlert")
+    fading = re.compile(r"\bopacity-0\b")
+
     page.fill("#calcInputs", "5")
     page.click("#calculationForm button[type=submit]")
-    expect(page.locator("#errorAlert")).to_be_visible()
+    expect(alert).to_be_visible()
 
-    page.wait_for_timeout(3500)
+    page.clock.run_for(3500)
     page.fill("#calcInputs", "5, abc")
     page.click("#calculationForm button[type=submit]")
     expect(page.locator("#errorMessage")).to_have_text('"abc" is not a valid number.')
 
-    # 6 s after the first message (its timer would fire at 5 s), the newer one is still shown
-    page.wait_for_timeout(2500)
-    expect(page.locator("#errorAlert")).to_be_visible()
-    # ...and it is hidden 5 s after it appeared
-    expect(page.locator("#errorAlert")).to_be_hidden(timeout=3000)
+    # 6 s after the first message (its timer was due at 5 s), the newer one is still shown
+    page.clock.run_for(2500)
+    expect(alert).to_be_visible()
+    expect(alert).not_to_have_class(fading)
+    # 5 s after the newer message appeared it fades out, and 0.3 s later it is hidden
+    page.clock.run_for(2600)
+    expect(alert).to_have_class(fading)
+    expect(alert).to_be_visible()
+    page.clock.run_for(300)
+    expect(alert).to_be_hidden()
 
 
 @pytest.mark.e2e
-def test_error_alert_replaces_success_alert(logged_in):
-    page = logged_in
+def test_error_alert_replaces_success_alert(page, base_url, user):
+    page.clock.install()
+    login_in_browser(page, base_url, user)
+    pause_clock(page)  # no alert can time out on its own during the test
     page.fill("#calcInputs", "1, 2")
     page.click("#calculationForm button[type=submit]")
     expect(page.locator("#successAlert")).to_be_visible()
@@ -598,11 +627,14 @@ def test_clear_button_goes_away_after_adding(logged_in):
 
 
 @pytest.mark.e2e
-def test_edit_save_stays_disabled_until_redirect(logged_in, base_url, user):
+def test_edit_save_stays_disabled_until_redirect(page, base_url, user):
     calc = create_calc(base_url, user, "addition", [1, 2])
-    page = logged_in
-    page.goto(f"{base_url}/dashboard/edit/{calc['id']}")
+    page.clock.install()
+    login_in_browser(page, base_url, user)
+    edit_url = f"{base_url}/dashboard/edit/{calc['id']}"
+    page.goto(edit_url)
     expect(page.locator("#editCard")).to_be_visible()
+    pause_clock(page)  # the 1.5-second redirect runs only when the test says so
     puts = []
     page.on("request", lambda r: puts.append(r.url) if r.method == "PUT" else None)
     save = page.locator("#editCalculationForm button[type=submit]")
@@ -614,6 +646,8 @@ def test_edit_save_stays_disabled_until_redirect(logged_in, base_url, user):
     expect(save).to_be_disabled()
     expect(save).to_have_text("Saved")
     page.press("#calcInputs", "Enter")
+    expect(page).to_have_url(edit_url)  # still waiting to go to the View page
+    page.clock.run_for(1600)
     page.wait_for_url(f"{base_url}/dashboard/view/{calc['id']}", timeout=5000)
     assert len(puts) == 1, puts
 
